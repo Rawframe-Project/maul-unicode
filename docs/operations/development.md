@@ -87,7 +87,7 @@ It prints a Markdown table of instructions per byte of UTF-8 text, the library t
 
 ## Reproducing a fuzz finding
 
-A fuzz target writes the input that failed as `crash-<hash>` in its working directory. CI keeps that input, its seed and the target's log on the runner and prints only the report of `tools/fuzz_target.sh`: the target, the kind of each finding and the sanitizers' report. So run the target locally on the same seeds:
+A fuzz target writes the input that failed as `crash-<hash>` in its working directory. CI prints only the report of `tools/fuzz_target.sh`: the target, the kind of each finding and the sanitizers' report. It uploads the finding's files and the target's log only sealed to the maintainers' age key, as `NAME.tar.age` in the run's `fuzz-sealed` artifact, which only their private key opens (`age -d -i KEY NAME.tar.age | tar -x`). Without the key, run the target locally on the same seeds:
 
 ```sh
 cmake -B out/fuzz -G Ninja -DCMAKE_C_COMPILER=clang-20 -DMAUL_UNICODE_FUZZ=ON -DMAUL_UNICODE_BUILD_TESTS=OFF
