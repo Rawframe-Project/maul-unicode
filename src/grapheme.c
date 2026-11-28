@@ -148,16 +148,24 @@ static void Absorb(muniSegmenter* segmenter, uint8_t value, uint32_t codePoint)
     muniGraphemeAdvance(&segmenter->rules.grapheme, value);
 }
 
-// Before ASCII the rules join only LF after CR (GB3) and anything but a
-// control after a prepended character (GB9b): ASCII is no extending
-// character, no spacing mark, no part of a Hangul syllable, no regional
-// indicator and nothing Extended_Pictographic, and is a control only
-// when it is CR, LF or Control.
+// Before a code point whose grapheme properties are 0 (Other, no
+// Indic_Conjunct_Break and nothing Extended_Pictographic, as most
+// letters are) the rules join only after a prepended character (GB9b):
+// such a code point is no control, no extending character, no spacing
+// mark, no part of a Hangul syllable, no consonant and no regional
+// indicator. Before the rest of ASCII they join only LF after CR (GB3)
+// and anything but a control after a prepended character (GB9b): it is
+// a control only when it is CR, LF or Control.
 static muniDecision Decide(const muniSegmenter* segmenter, uint8_t value, uint32_t codePoint)
 {
     const muniGraphemeRules* state = &segmenter->rules.grapheme;
     bool boundary;
-    if (codePoint < 0x80)
+    if (value == 0)
+    {
+        boundary = state->previous != muni_gcbPrepend;
+        MUNI_ASSERT(boundary == muniGraphemeIsBoundary(state, value));
+    }
+    else if (codePoint < 0x80)
     {
         boundary = !(state->previous == muni_gcbCr && value == muni_gcbLf) &&
                    !(state->previous == muni_gcbPrepend && !IsControl(value));
