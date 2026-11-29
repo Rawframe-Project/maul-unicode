@@ -7,6 +7,28 @@ minor and patch only: the API only grows, and a change of results moves
 `MUNI_RESULTS_VERSION` and is named here. Before 1.0.0, any release
 could change the API, the ABI and every data format.
 
+## [1.3.2](https://github.com/Rawframe-Project/maul-unicode/compare/v1.3.1...v1.3.2) (2026-11-29)
+
+### Fixed
+
+- An out-of-bounds read in word iterators, which 1.3.1 brought in. A
+  word or sentence iterator keeps its caller's break class override
+  table and checks its classes only when the table is set; the caller
+  must leave it unchanged. A caller that changed a class there to one
+  outside the rule set's classes made a word iterator read outside an
+  internal table, with wrong boundaries. Such a class now reads as
+  Other, and nothing is read outside a table. A table left unchanged
+  gives the same boundaries as before, and no result changes
+  ([#333](https://github.com/Rawframe-Project/maul-unicode/issues/333),
+  [#332](https://github.com/Rawframe-Project/maul-unicode/pull/332)).
+
+### Changed
+
+- NFC and NFKC take 7 to 18% fewer instructions, and NFD 4 to 14%
+  fewer, with the same results. The table of the normalization quick
+  checks takes three levels instead of five, 2,802 bytes more
+  ([#329](https://github.com/Rawframe-Project/maul-unicode/pull/329)).
+
 ## [1.3.1](https://github.com/Rawframe-Project/maul-unicode/compare/v1.3.0...v1.3.1) (2026-11-29)
 
 ### Changed
