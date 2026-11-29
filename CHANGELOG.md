@@ -9,16 +9,25 @@ could change the API, the ABI and every data format.
 
 ## [1.3.2](https://github.com/Rawframe-Project/maul-unicode/compare/v1.3.1...v1.3.2) (2026-11-29)
 
-
 ### Fixed
 
-* **bench:** time the benchmark with a monotonic clock ([#331](https://github.com/Rawframe-Project/maul-unicode/issues/331)) ([38f896f](https://github.com/Rawframe-Project/maul-unicode/commit/38f896f1e4a4a43c826861f45f0db64610a985c7))
-* **segment:** read an override class changed out of range as Other ([#332](https://github.com/Rawframe-Project/maul-unicode/issues/332)) ([27fdd75](https://github.com/Rawframe-Project/maul-unicode/commit/27fdd757932480761abb126c940da6d5760b77f8))
-
+- An out-of-bounds read in word iterators, which 1.3.1 brought in. A
+  word or sentence iterator keeps its caller's break class override
+  table and checks its classes only when the table is set; the caller
+  must leave it unchanged. A caller that changed a class there to one
+  outside the rule set's classes made a word iterator read outside an
+  internal table, with wrong boundaries. Such a class now reads as
+  Other, and nothing is read outside a table. A table left unchanged
+  gives the same boundaries as before, and no result changes
+  ([#333](https://github.com/Rawframe-Project/maul-unicode/issues/333),
+  [#332](https://github.com/Rawframe-Project/maul-unicode/pull/332)).
 
 ### Changed
 
-* **tables:** look up the normalization quick check in three levels ([#329](https://github.com/Rawframe-Project/maul-unicode/issues/329)) ([3d034f0](https://github.com/Rawframe-Project/maul-unicode/commit/3d034f0c10154fc4d611a261960a33ac5ed1d2f7))
+- NFC and NFKC take 7 to 18% fewer instructions, and NFD 4 to 14%
+  fewer, with the same results. The table of the normalization quick
+  checks takes three levels instead of five, 2,802 bytes more
+  ([#329](https://github.com/Rawframe-Project/maul-unicode/pull/329)).
 
 ## [1.3.1](https://github.com/Rawframe-Project/maul-unicode/compare/v1.3.0...v1.3.1) (2026-11-29)
 
