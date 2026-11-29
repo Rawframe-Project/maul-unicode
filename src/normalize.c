@@ -81,6 +81,38 @@ static size_t LastInert(const uint8_t* bytes, size_t length, size_t offset, size
     return last;
 }
 
+// Adds the full decomposition of codePoint to the normalizer; false when
+// a segment would outgrow MUNI_MAX_NORMALIZATION_SEGMENT.
+MUNI_NODISCARD static bool AddDecomposition(muniNormalizer* normalizer, uint32_t codePoint,
+                                            bool compatibility)
+{
+    uint32_t parts[MUNI_MAX_DECOMPOSITION];
+    size_t count = muniDecomposeHangul(codePoint, parts);
+    if (count != 0)
+    {
+        // Jamo are starters, of class 0: no lookup, and no segment limit.
+        for (size_t i = 0; i < count; i++)
+        {
+            (void)muniNormalizerAddClassed(normalizer, parts[i], 0);
+        }
+        return true;
+    }
+    count = 1;
+    parts[0] = codePoint;
+    if (codePoint >= 0xA0) // nothing below U+00A0 decomposes
+    {
+        count = muniDecomposeFully(codePoint, compatibility, parts);
+    }
+    for (size_t i = 0; i < count; i++)
+    {
+        if (!muniNormalizerAdd(normalizer, parts[i]))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
 muniTextResult muniNormalize(const char* text, size_t length, muniNormalForm form,
                              muniConvertMode mode, char* textOut, size_t capacity,
                              size_t* neededOut)
@@ -121,20 +153,10 @@ muniTextResult muniNormalize(const char* text, size_t length, muniNormalForm for
                 (void)muniStepUtf8(bytes + offset, length - offset, &codePoint, &size);
             }
         }
-        uint32_t parts[MUNI_MAX_DECOMPOSITION];
-        size_t count = 1;
-        parts[0] = codePoint;
-        if (codePoint >= 0xA0) // nothing below U+00A0 decomposes
+        if (!AddDecomposition(&normalizer, codePoint, compatibility))
         {
-            count = muniDecomposeFully(codePoint, compatibility, parts);
-        }
-        for (size_t i = 0; i < count; i++)
-        {
-            if (!muniNormalizerAdd(&normalizer, parts[i]))
-            {
-                *neededOut = normalizer.writer.needed;
-                return (muniTextResult){muni_errorLimit, offset};
-            }
+            *neededOut = normalizer.writer.needed;
+            return (muniTextResult){muni_errorLimit, offset};
         }
         offset += size;
     }

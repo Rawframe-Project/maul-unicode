@@ -24,7 +24,7 @@ line_anywhere: grapheme segmenter tables
 line_rules: complex segmenter tables
 line_tailored: line_rules segmenter
 normalize: decompose encoding normalizer overlap tables writer
-normalizer: decompose tables writer
+normalizer: decompose invariant tables writer
 overlap:
 nfkc_casefold: case_map decompose encoding invariant normalizer overlap tables writer
 properties: tables
