@@ -2355,6 +2355,121 @@ static void TestClassPairs(void)
           "every line class pair after every class");
 }
 
+// muniFindWordBreaks reads most text in a loop of its own over the word
+// pair table, which the iterator's calls do not take. Whether the two
+// give the same boundaries over text, which lies alone in its heap
+// allocation, and whether arrays shorter than the count, of one, of three
+// and of more than the 64 the find call counts the rest in at a time,
+// take the first boundaries and count all of them.
+static bool WordFindAgrees(const char* text, size_t length)
+{
+    size_t* walked = malloc((length + 1) * sizeof(size_t));
+    size_t* found = malloc((length + 1) * sizeof(size_t));
+    muniSegmentIterator iterator;
+    bool same = walked != nullptr && found != nullptr &&
+                muniInitWordIterator(&iterator, text, length, false) == muni_success;
+    size_t walkedCount = 0;
+    size_t offset;
+    while (same && walkedCount <= length &&
+           muniSegmentIterator_NextBreak(&iterator, &offset) == muni_success)
+    {
+        walked[walkedCount++] = offset;
+    }
+    size_t count = 0;
+    same = same && muniFindWordBreaks(text, length, found, length + 1, &count) == muni_success &&
+           count == walkedCount && memcmp(found, walked, count * sizeof(size_t)) == 0;
+    static const size_t shorter[] = {1, 3, 65};
+    for (size_t i = 0; same && i < sizeof(shorter) / sizeof(shorter[0]); i++)
+    {
+        size_t capacity = shorter[i] < walkedCount ? shorter[i] : walkedCount;
+        same = muniFindWordBreaks(text, length, found, capacity, &count) ==
+                   (capacity < walkedCount ? muni_errorCapacity : muni_success) &&
+               count == walkedCount && memcmp(found, walked, capacity * sizeof(size_t)) == 0;
+    }
+    free(walked);
+    free(found);
+    return same;
+}
+
+// Appends the code points to text, as UTF-8; false when they do not fit.
+static bool AppendUtf8(char* text, size_t capacity, size_t* length, const uint32_t* codePoints,
+                       size_t count)
+{
+    for (size_t i = 0; i < count; i++)
+    {
+        size_t size = 0;
+        if (muniEncodeUtf8(codePoints[i], text + *length, capacity - *length, &size) !=
+            muni_success)
+        {
+            return false;
+        }
+        *length += size;
+    }
+    return true;
+}
+
+// The find call agrees with the iterator over every three word classes
+// one after another, and over the cases of WordBreakTest.txt one after
+// another: there most decisions lie in the find call's own loop, which
+// the cases alone, each a few code points, mostly leave to the engine.
+static void TestWordFindAgrees(void)
+{
+    uint32_t words[muni_wbWSegSpace + 1];
+    FirstOfEachClass(WordClass, words, muni_wbWSegSpace + 1);
+    size_t classes = muni_wbWSegSpace + 1;
+    size_t capacity = classes * classes * classes * 3 * 4;
+    char* triples = malloc(capacity);
+    size_t length = 0;
+    bool appended = triples != nullptr;
+    for (size_t i = 0; appended && i < classes * classes * classes; i++)
+    {
+        uint32_t triple[3] = {words[i / (classes * classes)], words[i / classes % classes],
+                              words[i % classes]};
+        appended = AppendUtf8(triples, capacity, &length, triple, 3);
+    }
+    char* exact = appended ? malloc(length) : nullptr;
+    if (exact != nullptr)
+    {
+        memcpy(exact, triples, length);
+    }
+    CHECK(exact != nullptr && WordFindAgrees(exact, length),
+          "the word find call agrees with the iterator over every three classes");
+    free(exact);
+    free(triples);
+
+    char path[1024];
+    snprintf(path, sizeof(path), "%s/%s", MUNI_UCD_DATA, "WordBreakTest.txt");
+    FILE* file = fopen(path, "r");
+    CHECK(file != nullptr, "WordBreakTest.txt opens");
+    if (file == nullptr)
+    {
+        return;
+    }
+    size_t joinedCapacity = 1 << 16;
+    char* joined = malloc(joinedCapacity);
+    size_t joinedLength = 0;
+    char line[4096];
+    while (joined != nullptr && fgets(line, sizeof(line), file) != nullptr)
+    {
+        Case c;
+        if (ParseCase(line, &c) && joinedLength + c.length <= joinedCapacity)
+        {
+            memcpy(joined + joinedLength, c.text, c.length);
+            joinedLength += c.length;
+        }
+    }
+    fclose(file);
+    exact = joined != nullptr ? malloc(joinedLength) : nullptr;
+    if (exact != nullptr)
+    {
+        memcpy(exact, joined, joinedLength);
+    }
+    CHECK(exact != nullptr && joinedLength >= 8000 && WordFindAgrees(exact, joinedLength),
+          "the word find call agrees with the iterator over the cases joined");
+    free(exact);
+    free(joined);
+}
+
 int main(void)
 {
     TestConformance();
@@ -2385,5 +2500,6 @@ int main(void)
     TestBreaksAround();
     TestBreaksAroundRefusals();
     TestClassPairs();
+    TestWordFindAgrees();
     return s_failures == 0 ? 0 : 1;
 }

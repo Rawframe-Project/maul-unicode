@@ -691,20 +691,20 @@ static muniResult Find(uint8_t kind, const char* text, size_t length, size_t* of
     segmenter.kind = kind;
     muniCursorInit(&segmenter.cursor, text, length, false);
     size_t count = 0;
-    if (kind == muni_segmentGrapheme)
+    if (kind == muni_segmentGrapheme || kind == muni_segmentWord)
     {
         // The engine fills the caller's array while it has room, then a
         // scratch array that only counts the rest.
+        muniResult (*fill)(muniSegmenter*, size_t*, size_t, size_t*) =
+            kind == muni_segmentGrapheme ? muniFillGraphemeSegments : muniFillWordSegments;
         size_t scratch[64];
         muniResult status;
         do
         {
             size_t found;
             status = count < capacity
-                         ? muniFillGraphemeSegments(&segmenter, offsets + count, capacity - count,
-                                                    &found)
-                         : muniFillGraphemeSegments(&segmenter, scratch,
-                                                    sizeof(scratch) / sizeof(scratch[0]), &found);
+                         ? fill(&segmenter, offsets + count, capacity - count, &found)
+                         : fill(&segmenter, scratch, sizeof(scratch) / sizeof(scratch[0]), &found);
             count += found;
         } while (status == muni_success);
         *countOut = count;
