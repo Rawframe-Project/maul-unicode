@@ -457,10 +457,13 @@ static void Track(Converter* converter, uint32_t codePoint, uint8_t flags)
 }
 
 // Whether a mapping of kind leaves a code point as it is, by its case
-// record.
+// record: one bit, which the generator sets from the mapping.
 MUNI_NODISCARD static bool Unchanged(const uint8_t* record, int kind)
 {
-    return (record[4] & muni_caseFlagSpecial) == 0 && muniCaseDeltas[record[kind]] == 0;
+    bool unchanged = (record[4] & (muni_caseFlagChanges << kind)) == 0;
+    MUNI_ASSERT(unchanged ==
+                ((record[4] & muni_caseFlagSpecial) == 0 && muniCaseDeltas[record[kind]] == 0));
+    return unchanged;
 }
 
 // The case flags of an ASCII byte, Cased and Case_Ignorable, without the
@@ -485,6 +488,27 @@ static uint8_t AsciiMapping(uint8_t byte, int kind)
     MUNI_ASSERT((muniCaseRecord(byte)[4] & muni_caseFlagSpecial) == 0 &&
                 (uint32_t)((int32_t)byte + muniCaseDeltas[muniCaseRecord(byte)[kind]]) == mapped);
     return mapped;
+}
+
+// Whether bytes start a well-formed three-byte sequence in a block of
+// muniCaselessBlocks. Its lead and second byte name the block: an
+// overlong sequence names one below U+0800 and a surrogate one of
+// surrogates, which are clear, so the bit checks them too.
+MUNI_NODISCARD static bool Caseless(const uint8_t* bytes)
+{
+    unsigned block = (unsigned)(bytes[0] & 0x0Fu) << 6 | (bytes[1] & 0x3Fu);
+    bool caseless = (bytes[1] & 0xC0u) == 0x80u && (bytes[2] & 0xC0u) == 0x80u &&
+                    ((muniCaselessBlocks[block >> 3] >> (block & 7u)) & 1u) != 0;
+#ifndef NDEBUG
+    if (caseless)
+    {
+        uint32_t codePoint;
+        size_t size;
+        MUNI_ASSERT(muniStepUtf8(bytes, 3, &codePoint, &size) == muni_success && size == 3 &&
+                    muniLookupCase(codePoint) == 0);
+    }
+#endif
+    return caseless;
 }
 
 // Converts the code point at offset, whose encoding ends at next, with
@@ -523,6 +547,44 @@ static size_t ConvertOne(Converter* converter, uint32_t codePoint, const uint8_t
     return next;
 }
 
+// Converts the code point at offset without the table where it can, for
+// an operation that copies runs: ASCII, and a caseless three-byte
+// sequence. Returns the bytes it took, or 0 to leave the code point to
+// the table. tracks says whether the Final_Sigma context moves.
+static size_t ConvertWithoutTable(Converter* converter, size_t offset, size_t end, int kind,
+                                  bool tracks, size_t* run)
+{
+    uint8_t byte = converter->text[offset];
+    if (byte < 0x80)
+    {
+        // A byte that does not change joins the run, and a letter that
+        // does is written in its other case.
+        uint8_t mapped = AsciiMapping(byte, kind);
+        if (mapped != byte)
+        {
+            muniWriterPutBytes(&converter->writer, converter->text + *run, offset - *run);
+            muniWriterPutBytes(&converter->writer, &mapped, 1);
+            *run = offset + 1;
+        }
+        if (tracks)
+        {
+            TrackCased(converter, AsciiFlags(byte));
+        }
+        return 1;
+    }
+    if ((byte & 0xF0u) == 0xE0u && end - offset >= 3 && Caseless(converter->text + offset))
+    {
+        // Unchanged and neither cased nor case-ignorable, as are
+        // ideographs, Hangul and most other CJK text: it joins the run.
+        if (tracks)
+        {
+            TrackCased(converter, 0);
+        }
+        return 3;
+    }
+    return 0;
+}
+
 // Converts text[start, end): with titleFirst, the first cased code point
 // is titlecased and the rest lowercased. Returns the offset of the first
 // ill-formed sequence in strict mode, or end. Each code point is looked
@@ -544,23 +606,13 @@ static size_t Convert(Converter* converter, size_t start, size_t end, muniCaseOp
     size_t offset = start;
     while (offset < end)
     {
-        uint8_t byte = converter->text[offset];
-        if (byte < 0x80 && copies && (operation != muni_caseTitle || titleDone))
+        bool fast = copies && (operation != muni_caseTitle || titleDone);
+        size_t taken = fast ? ConvertWithoutTable(converter, offset, end, kind,
+                                                  operation != muni_caseFold, &run)
+                            : 0;
+        if (taken != 0)
         {
-            // ASCII without the table: a byte that does not change joins
-            // the run, and a letter that does is written in its other case.
-            uint8_t mapped = AsciiMapping(byte, kind);
-            if (mapped != byte)
-            {
-                muniWriterPutBytes(&converter->writer, converter->text + run, offset - run);
-                muniWriterPutBytes(&converter->writer, &mapped, 1);
-                run = offset + 1;
-            }
-            if (operation != muni_caseFold)
-            {
-                TrackCased(converter, AsciiFlags(byte));
-            }
-            offset += 1;
+            offset += taken;
             continue;
         }
         uint32_t codePoint;
@@ -574,8 +626,7 @@ static size_t Convert(Converter* converter, size_t start, size_t end, muniCaseOp
             return offset;
         }
         const uint8_t* record = muniCaseRecord(codePoint);
-        if (copies && status == muni_success && (operation != muni_caseTitle || titleDone) &&
-            Unchanged(record, kind))
+        if (fast && status == muni_success && Unchanged(record, kind))
         {
             if (operation != muni_caseFold)
             {

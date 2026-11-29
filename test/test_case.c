@@ -209,6 +209,81 @@ static void TestCopiedRuns(void)
           "mapped ASCII cut by the capacity");
 }
 
+// Converts length bytes of text, in its own heap allocation, in mode, and
+// whether the output, the status and its offset are as expected: on
+// success the offset is the length.
+static bool ConvertsBytes(const char* text, size_t length, muniCaseOperation operation,
+                          muniConvertMode mode, const char* expected, size_t expectedLength,
+                          muniResult status, size_t offset)
+{
+    char* copy = malloc(length > 0 ? length : 1);
+    if (copy == nullptr)
+    {
+        return false;
+    }
+    memcpy(copy, text, length);
+    char output[128];
+    size_t needed = 0;
+    muniTextResult result = muniConvertCase(copy, length, operation, muni_caseDefault, mode, output,
+                                            sizeof(output), &needed);
+    free(copy);
+    return result.status == status && result.offset == offset && needed == expectedLength &&
+           memcmp(output, expected, needed) == 0;
+}
+
+// A three-byte sequence in a block where every code point is unchanged
+// and neither cased nor case-ignorable is copied without decoding or the
+// table. Overlong and surrogate sequences name blocks whose bit is clear,
+// and a sequence with a byte missing or cut by the end takes the general
+// path, so each is refused or replaced as anywhere else.
+static void TestCaselessBlocks(void)
+{
+    // U+65E5 and U+D55C: an ideograph and a Hangul syllable.
+    CHECK(Converts("\xCE\x91\xCE\xA3\xE6\x97\xA5", muni_caseLower, muni_caseDefault,
+                   "\xCE\xB1\xCF\x82\xE6\x97\xA5"),
+          "a sigma before an ideograph is final");
+    CHECK(Converts("\xCE\x91\xED\x95\x9C\xCE\xA3", muni_caseLower, muni_caseDefault,
+                   "\xCE\xB1\xED\x95\x9C\xCF\x83"),
+          "a Hangul syllable ends the cased context");
+    // U+30FC, the prolonged sound mark, is case-ignorable, so its block
+    // takes the table and keeps the context.
+    CHECK(Converts("\xCE\x91\xE3\x83\xBC\xCE\xA3", muni_caseLower, muni_caseDefault,
+                   "\xCE\xB1\xE3\x83\xBC\xCF\x82"),
+          "a case-ignorable kana mark keeps it");
+    static const muniCaseOperation operations[] = {muni_caseLower, muni_caseUpper, muni_caseTitle,
+                                                   muni_caseFold};
+    static const char fffd[] = "\xEF\xBF\xBD";
+    for (size_t i = 0; i < sizeof(operations) / sizeof(operations[0]); i++)
+    {
+        muniCaseOperation operation = operations[i];
+        CHECK(ConvertsBytes("\xE6\x97\xA5\xE0\x80\x80", 6, operation, muni_convertStrict,
+                            "\xE6\x97\xA5", 3, muni_errorUtf8Overlong, 3) &&
+                  ConvertsBytes("\xE6\x97\xA5\xE0\x80\x80", 6, operation, muni_convertReplace,
+                                "\xE6\x97\xA5\xEF\xBF\xBD\xEF\xBF\xBD\xEF\xBF\xBD", 12,
+                                muni_success, 6),
+              "an overlong sequence after an ideograph");
+        CHECK(ConvertsBytes("\xE6\x97\xA5\xED\xA0\x80", 6, operation, muni_convertStrict,
+                            "\xE6\x97\xA5", 3, muni_errorUtf8Surrogate, 3) &&
+                  ConvertsBytes("\xE6\x97\xA5\xED\xA0\x80", 6, operation, muni_convertReplace,
+                                "\xE6\x97\xA5\xEF\xBF\xBD\xEF\xBF\xBD\xEF\xBF\xBD", 12,
+                                muni_success, 6),
+              "a surrogate after an ideograph");
+        CHECK(ConvertsBytes("\xE6\x97\xA5\xE6\x97", 5, operation, muni_convertStrict,
+                            "\xE6\x97\xA5", 3, muni_errorUtf8Truncated, 3) &&
+                  ConvertsBytes("\xE6\x97\xA5\xE6\x97", 5, operation, muni_convertReplace,
+                                "\xE6\x97\xA5\xEF\xBF\xBD", 6, muni_success, 5),
+              "an ideograph cut by the end");
+        char replaced[8];
+        memcpy(replaced, fffd, 3);
+        replaced[3] = operation == muni_caseUpper || operation == muni_caseTitle ? 'Z' : 'z';
+        CHECK(ConvertsBytes("\xE6\x97Z", 3, operation, muni_convertStrict, "", 0,
+                            muni_errorUtf8Continuation, 0) &&
+                  ConvertsBytes("\xE6\x97Z", 3, operation, muni_convertReplace, replaced, 4,
+                                muni_success, 3),
+              "an ideograph missing its last byte");
+    }
+}
+
 // NFKC_Casefold of more combining marks than a normalizer segment holds
 // is refused, as normalization refuses it.
 static void TestNfkcCasefoldErrors(void)
@@ -1362,6 +1437,7 @@ int main(void)
     TestTurkic();
     TestFinalSigma();
     TestCopiedRuns();
+    TestCaselessBlocks();
     TestNfkcCasefoldErrors();
     TestLithuanian();
     TestGreek();

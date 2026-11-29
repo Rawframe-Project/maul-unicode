@@ -169,6 +169,11 @@ extern const uint32_t muniCaseSpecials[];
 extern const uint16_t muniCaseSpecialOffsets[];
 extern const uint16_t muniCaseSpecialPool[];
 extern const uint16_t muniCaseSpecialCount;
+// A bit per block of 64 code points from U+0800 to U+FFFF, by the block's
+// index, code point >> 6: set when each code point of it has case record
+// 0, which maps it to itself in every kind with no flags. The blocks below
+// U+0800 and of surrogates are clear.
+extern const uint8_t muniCaselessBlocks[128];
 // Soft_Dotted, as sorted ranges: the first code point in the low 21
 // bits, the number of code points after it above them.
 extern const uint32_t muniSoftDotted[];
@@ -222,6 +227,9 @@ enum
     muni_caseFlagCased = 1,
     muni_caseFlagIgnorable = 2,
     muni_caseFlagSpecial = 4,
+    // Shifted left by a case kind: the mapping of that kind changes the
+    // code point, by a full mapping or a nonzero distance.
+    muni_caseFlagChanges = 8,
 };
 
 enum
