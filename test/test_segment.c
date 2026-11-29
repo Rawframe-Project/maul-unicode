@@ -1297,6 +1297,50 @@ static void TestNegativeClasses(void)
     CHECK(refused, "a negative class in an override refused, and the iterator still works");
 }
 
+// The caller must leave an override table unchanged while the iterator
+// uses it, and no call reads it again to check. A class changed to one
+// out of range after the table was set reads as Other: no table indexed
+// by class is read outside it, and the iterator goes on to the end.
+static void TestChangedOverrides(void)
+{
+    const char text[] = "a;b;c d;e";
+    muniBreakClassOverride* table = malloc(sizeof(muniBreakClassOverride));
+    if (table == nullptr)
+    {
+        CHECK(false, "table allocated");
+        return;
+    }
+    static const InitFn inits[] = {muniInitWordIterator, muniInitSentenceIterator};
+    static const int32_t classes[] = {muni_wbMidNum, muni_sbSTerm};
+    static const int32_t changed[] = {200, 255, 261, 19, -1, INT32_MIN, INT32_MAX};
+    bool ended = true;
+    for (size_t kind = 0; kind < 2; kind++)
+    {
+        for (size_t i = 0; i < sizeof(changed) / sizeof(changed[0]); i++)
+        {
+            *table = (muniBreakClassOverride){0x003B, classes[kind]};
+            muniSegmentIterator iterator;
+            ended = ended &&
+                    inits[kind](&iterator, text, sizeof(text) - 1, false) == muni_success &&
+                    muniSegmentIterator_SetBreakClassOverrides(&iterator, table, 1) == muni_success;
+            table->value = changed[i];
+            size_t offset = 0;
+            size_t last = 0;
+            muniResult status;
+            int steps = 0;
+            while ((status = muniSegmentIterator_NextBreak(&iterator, &offset)) == muni_success &&
+                   steps < 32)
+            {
+                last = offset;
+                steps += 1;
+            }
+            ended = ended && status == muni_done && last == sizeof(text) - 1;
+        }
+    }
+    free(table);
+    CHECK(ended, "a class changed out of range reads as Other");
+}
+
 // What muniMeasureUtf8 should give: the last boundary within both limits
 // among the code points muniDecodeUtf8 steps over (weighed as UTF-16
 // units for muni_unitUtf16) or the clusters muniFindGraphemeBreaks
@@ -2324,6 +2368,7 @@ int main(void)
     TestClassOverrides();
     TestClassOverrideArguments();
     TestNegativeClasses();
+    TestChangedOverrides();
     TestLineSettings();
     TestStrictnessLevels();
     TestAnywhere();
