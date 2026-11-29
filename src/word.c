@@ -427,7 +427,8 @@ MUNI_NODISCARD static size_t ReadPairs(muniSegmenter* segmenter, size_t* offsets
 // keeps the rules inlined.
 static MUNI_ALWAYS_INLINE muniResult Step(muniSegmenter* segmenter, size_t* offsetOut)
 {
-    return muniSegmenterNext(segmenter, offsetOut, Lookup, Decide, Resolve, Absorb, Boundary);
+    return muniSegmenterNext(segmenter, offsetOut, Lookup, Decide, Resolve, Absorb, Boundary,
+                             nullptr);
 }
 
 // One call per boundary leaves ReadPairs too little to read to pay for

@@ -2470,11 +2470,133 @@ static void TestWordFindAgrees(void)
     free(joined);
 }
 
+static int32_t SentenceClass(uint32_t codePoint)
+{
+    return muniGetSentenceBreak(codePoint);
+}
+
+// Whether muniFindSentenceBreaks gives the boundaries of a sentence
+// iterator fed text one byte at a time, which never has four bytes to
+// spare in its piece and so never takes the sentence rules' skip; text
+// lies alone in its heap allocation.
+static bool SentenceSkipAgrees(const char* text, size_t length)
+{
+    size_t* fed = malloc((length + 1) * sizeof(size_t));
+    size_t* found = malloc((length + 1) * sizeof(size_t));
+    muniSegmentIterator iterator;
+    size_t given = length > 0 ? 1 : 0;
+    bool same = fed != nullptr && found != nullptr &&
+                muniInitSentenceIterator(&iterator, text, given, given < length) == muni_success;
+    size_t fedCount = 0;
+    while (same && fedCount <= length)
+    {
+        size_t offset;
+        muniResult status = muniSegmentIterator_NextBreak(&iterator, &offset);
+        if (status == muni_success)
+        {
+            fed[fedCount++] = offset;
+        }
+        else if (status == muni_needMoreText)
+        {
+            same = muniSegmentIterator_Feed(&iterator, text + given, 1, given + 1 < length) ==
+                   muni_success;
+            given += 1;
+        }
+        else
+        {
+            break;
+        }
+    }
+    size_t count = 0;
+    same = same &&
+           muniFindSentenceBreaks(text, length, found, length + 1, &count) == muni_success &&
+           count == fedCount && memcmp(found, fed, count * sizeof(size_t)) == 0;
+    free(fed);
+    free(found);
+    return same;
+}
+
+// The sentence rules read past most of a sentence without the engine,
+// which the cases of SentenceBreakTest.txt, each a few code points, mostly
+// leave untried. Over every three sentence classes one after another, and
+// over the cases joined, the whole text agrees with the text fed one byte
+// at a time.
+static void TestSentenceSkip(void)
+{
+    uint32_t sentences[muni_sbClose + 1];
+    FirstOfEachClass(SentenceClass, sentences, muni_sbClose + 1);
+    size_t classes = muni_sbClose + 1;
+    bool everyClass = true;
+    for (size_t i = 0; i < classes; i++)
+    {
+        everyClass = everyClass && sentences[i] != 0xFFFFFFFFu;
+    }
+    CHECK(everyClass, "a code point of every Sentence_Break class");
+    size_t capacity = classes * classes * classes * 3 * 4;
+    char* triples = malloc(capacity);
+    size_t length = 0;
+    bool encoded = everyClass && triples != nullptr;
+    for (size_t i = 0; encoded && i < classes * classes * classes; i++)
+    {
+        uint32_t triple[3] = {sentences[i / (classes * classes)], sentences[i / classes % classes],
+                              sentences[i % classes]};
+        for (size_t n = 0; encoded && n < 3; n++)
+        {
+            size_t size = 0;
+            encoded = muniEncodeUtf8(triple[n], triples + length, capacity - length, &size) ==
+                      muni_success;
+            length += size;
+        }
+    }
+    char* exact = encoded ? malloc(length) : nullptr;
+    if (exact != nullptr)
+    {
+        memcpy(exact, triples, length);
+    }
+    CHECK(exact != nullptr && SentenceSkipAgrees(exact, length),
+          "sentence boundaries over every three classes, whole and fed byte by byte");
+    free(exact);
+    free(triples);
+
+    char path[1024];
+    snprintf(path, sizeof(path), "%s/%s", MUNI_UCD_DATA, "SentenceBreakTest.txt");
+    FILE* file = fopen(path, "r");
+    CHECK(file != nullptr, "SentenceBreakTest.txt opens");
+    if (file == nullptr)
+    {
+        return;
+    }
+    size_t joinedCapacity = 1 << 16;
+    char* joined = malloc(joinedCapacity);
+    size_t joinedLength = 0;
+    char line[4096];
+    while (joined != nullptr && fgets(line, sizeof(line), file) != nullptr)
+    {
+        Case c;
+        if (ParseCase(line, &c) && joinedLength + c.length <= joinedCapacity)
+        {
+            memcpy(joined + joinedLength, c.text, c.length);
+            joinedLength += c.length;
+        }
+    }
+    fclose(file);
+    exact = joined != nullptr ? malloc(joinedLength) : nullptr;
+    if (exact != nullptr)
+    {
+        memcpy(exact, joined, joinedLength);
+    }
+    CHECK(exact != nullptr && joinedLength >= 2000 && SentenceSkipAgrees(exact, joinedLength),
+          "sentence boundaries over the cases joined, whole and fed byte by byte");
+    free(exact);
+    free(joined);
+}
+
 int main(void)
 {
     TestConformance();
     TestGraphemeEdges();
     TestWordAndSentence();
+    TestSentenceSkip();
     TestLineBreaks();
     TestPrefixBeforeNumber();
     TestComplexBreaker();
