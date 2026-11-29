@@ -7,6 +7,19 @@ minor and patch only: the API only grows, and a change of results moves
 `MUNI_RESULTS_VERSION` and is named here. Before 1.0.0, any release
 could change the API, the ABI and every data format.
 
+## [1.3.2](https://github.com/Rawframe-Project/maul-unicode/compare/v1.3.1...v1.3.2) (2026-11-29)
+
+
+### Fixed
+
+* **bench:** time the benchmark with a monotonic clock ([#331](https://github.com/Rawframe-Project/maul-unicode/issues/331)) ([38f896f](https://github.com/Rawframe-Project/maul-unicode/commit/38f896f1e4a4a43c826861f45f0db64610a985c7))
+* **segment:** read an override class changed out of range as Other ([#332](https://github.com/Rawframe-Project/maul-unicode/issues/332)) ([27fdd75](https://github.com/Rawframe-Project/maul-unicode/commit/27fdd757932480761abb126c940da6d5760b77f8))
+
+
+### Changed
+
+* **tables:** look up the normalization quick check in three levels ([#329](https://github.com/Rawframe-Project/maul-unicode/issues/329)) ([3d034f0](https://github.com/Rawframe-Project/maul-unicode/commit/3d034f0c10154fc4d611a261960a33ac5ed1d2f7))
+
 ## [1.3.1](https://github.com/Rawframe-Project/maul-unicode/compare/v1.3.0...v1.3.1) (2026-11-29)
 
 ### Changed
