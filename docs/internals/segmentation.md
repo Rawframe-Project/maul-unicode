@@ -77,7 +77,7 @@ Elsewhere root takes every class from the Unicode properties, so a difference ca
 
 ## Traps
 
-- A change to the word or line rules must change their pair tables too. In a build that keeps assertions, the assertion and `TestClassPairs` trap on an entry the rules no longer give.
+- A change to the word or line rules must change their pair tables too. In a build that keeps assertions, the assertion and `TestClassPairs` trap on an entry the rules no longer give. A table answer may depend only on what its condition checks. The caller holds the state, and `Load` checks each field, not how they agree. The line table therefore checks the number state and the previous code point beside the classes, and a forged iterator gets the rules' answer either way.
 - Word and sentence boundaries are the standard's and do not always fall on grapheme boundaries (U+0600, Prepend and numeric, takes a word boundary after it before punctuation). Do not snap them inside the library; callers that need both snap one to the other.
 - GB9c as Unicode 18 defines it joins an InCB linker with the next consonant whether or not a consonant precedes the linker in the cluster; older versions, and ICU builds of them, required one. The ICU fuzz target skips such text.
 - The segmentation conformance files run three ways, including fed one byte at a time, which reaches every hold across a piece boundary. A rule change that passes the whole-text run but not the bytewise one keeps state the hold does not carry.
