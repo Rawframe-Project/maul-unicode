@@ -9,16 +9,27 @@ could change the API, the ABI and every data format.
 
 ## [1.3.3](https://github.com/Rawframe-Project/maul-unicode/compare/v1.3.2...v1.3.3) (2026-11-29)
 
-
-### Fixed
-
-* **family:** print the nodiscard check's paths with forward slashes ([#338](https://github.com/Rawframe-Project/maul-unicode/issues/338)) ([59e53ec](https://github.com/Rawframe-Project/maul-unicode/commit/59e53ec57148b5eeabc22a38f0ab619b4ab58707))
-
-
 ### Changed
 
-* **segment:** collect word boundaries in a loop over the pair table ([#335](https://github.com/Rawframe-Project/maul-unicode/issues/335)) ([0cac4f0](https://github.com/Rawframe-Project/maul-unicode/commit/0cac4f0d178635fb40d84f3d364a5db602f61b19))
-* **segment:** read past most of a sentence without the engine ([#337](https://github.com/Rawframe-Project/maul-unicode/issues/337)) ([d2ba783](https://github.com/Rawframe-Project/maul-unicode/commit/d2ba783ee55079c7eb05b9f851c2e998b20d5534))
+Faster word and sentence boundaries, with the same results: no function
+gives a different answer, and `MUNI_RESULTS_VERSION` stays where it was.
+The figures are the instructions per byte, counted with cachegrind
+against 1.3.2, on the three texts of the benchmark in
+`tools/oracle/bench/`.
+
+- `muniFindWordBreaks` takes 25 to 33% fewer instructions. It now
+  collects many boundaries per step, reading most text in a loop over
+  the table of word class pairs. On Latin text it matches ICU4X, and on
+  Chinese and Japanese it takes 0.71 times ICU4X's instructions. Word
+  iterators take about the same as before
+  ([#335](https://github.com/Rawframe-Project/maul-unicode/pull/335)).
+- Sentence boundaries take 20 to 44% fewer instructions, through
+  `muniFindSentenceBreaks` and through an iterator alike. Between the
+  ends of sentences they read only each code point's class, since a
+  sentence can break only after a terminator or a paragraph separator.
+  On Latin, Chinese and Japanese text they take 0.70 to 0.74 times
+  ICU4X's instructions
+  ([#337](https://github.com/Rawframe-Project/maul-unicode/pull/337)).
 
 ## [1.3.2](https://github.com/Rawframe-Project/maul-unicode/compare/v1.3.1...v1.3.2) (2026-11-29)
 
