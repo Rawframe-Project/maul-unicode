@@ -629,6 +629,59 @@ static void TestEveryCodePointLeftToRight(void)
     CHECK(failures == 0, "every left-to-right code point keeps level 0");
 }
 
+// Every R, AL and AN code point after a letter, at level 0, in a text of
+// exactly its length: it raises its own level (I1), so the scan for
+// left-to-right text must not pass it, with the table or without. A range
+// the scan skips the table for that took in such a code point would fail
+// here in every build, and its assertion in builds that keep them.
+static void TestEveryCodePointThatRaises(void)
+{
+    char* texts[6] = {nullptr};
+    for (size_t length = 2; length <= 5; length++)
+    {
+        texts[length] = malloc(length);
+        if (texts[length] == nullptr)
+        {
+            CHECK(false, "texts allocated");
+            return;
+        }
+    }
+    int failures = 0;
+    int raising = 0;
+    for (uint32_t c = 0x80; c <= 0x10FFFF; c++)
+    {
+        int32_t type = c >= 0xD800 && c <= 0xDFFF ? muni_bcL : muniGetBidiClass(c);
+        if (type != muni_bcR && type != muni_bcAl && type != muni_bcAn)
+        {
+            continue;
+        }
+        raising += 1;
+        char encoded[4];
+        size_t size = 0;
+        if (muniEncodeUtf8(c, encoded, sizeof(encoded), &size) != muni_success)
+        {
+            failures += 1;
+            continue;
+        }
+        char* text = texts[1 + size];
+        text[0] = 'a';
+        memcpy(text + 1, encoded, size);
+        uint8_t levels[5];
+        uint8_t workspace[5];
+        size_t paragraph = 0;
+        uint8_t level = 9;
+        bool raised = muniResolveBidi(text, 1 + size, muni_bidiLeftToRight, levels, workspace,
+                                      &paragraph, &level) == muni_success &&
+                      paragraph == 1 + size && level == 0 && levels[0] == 0 && levels[1] != 0;
+        failures += raised ? 0 : 1;
+    }
+    for (size_t length = 2; length <= 5; length++)
+    {
+        free(texts[length]);
+    }
+    CHECK(raising > 0 && failures == 0, "every R, AL and AN code point raises its level");
+}
+
 // A line at the paragraph level throughout is one run, counted first
 // when there is no room for it; an empty line has none.
 static void TestOneRunLines(void)
@@ -961,6 +1014,7 @@ static void TestBaseDirection(void)
 int main(void)
 {
     TestEveryCodePointLeftToRight();
+    TestEveryCodePointThatRaises();
     TestOneRunLines();
     TestCharacterFile();
     TestClassFile();
