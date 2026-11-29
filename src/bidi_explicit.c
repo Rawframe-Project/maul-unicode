@@ -237,6 +237,20 @@ MUNI_NODISCARD static bool NeedsImplicit(uint8_t type)
            (type >= muni_bcLre && type <= muni_bcPdi);
 }
 
+// Whether a code point lies in a range where no code point is R, AL, AN,
+// an explicit formatting character or B: Latin, Greek and Cyrillic past
+// U+0085, the scripts between Arabic and the formatting characters, the
+// rest of the BMP up to Hebrew presentation forms, and most of the
+// supplementary planes. U+FFFD, which an ill-formed sequence reads as, is
+// among them. The ranges are those of Unicode 18; an assertion holds each
+// code point to the table, and test_bidi feeds every one of them.
+MUNI_NODISCARD static bool IsPlainLeftToRight(uint32_t codePoint)
+{
+    return codePoint - 0x86u < 0x590u - 0x86u || codePoint - 0x8E3u < 0x200Fu - 0x8E3u ||
+           codePoint - 0x206Au < 0xFB1Du - 0x206Au || codePoint - 0xFEFFu < 0x10800u - 0xFEFFu ||
+           codePoint - 0x11000u < 0x1E800u - 0x11000u || codePoint >= 0x1F000u;
+}
+
 // For a paragraph at level 0, whether no code point needs the implicit
 // phase, found without the explicit rules; when none does, sets the
 // paragraph's length as muniBidiResolveExplicit would. ASCII from the
@@ -257,6 +271,13 @@ MUNI_NODISCARD static bool LeftToRightOnly(muniBidiParagraph* paragraph)
         }
         size_t size;
         uint32_t codePoint = muniBidiCodePoint(paragraph->text, paragraph->length, index, &size);
+        if (IsPlainLeftToRight(codePoint))
+        {
+            MUNI_ASSERT(!NeedsImplicit(muniLookupBidiClass(codePoint)) &&
+                        muniLookupBidiClass(codePoint) != muni_bcB);
+            index += size;
+            continue;
+        }
         uint8_t type = muniLookupBidiClass(codePoint);
         if (NeedsImplicit(type))
         {

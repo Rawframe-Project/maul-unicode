@@ -22,14 +22,24 @@
 
 MUNI_NODISCARD static bool LevelsInRange(const uint8_t* levels, size_t count)
 {
+    // No early return, so the compiler can read many levels at a time.
+    uint8_t highest = 0;
     for (size_t k = 0; k < count; k++)
     {
-        if (levels[k] > MAX_LINE_LEVEL)
-        {
-            return false;
-        }
+        highest = levels[k] > highest ? levels[k] : highest;
     }
-    return true;
+    return highest <= MAX_LINE_LEVEL;
+}
+
+// Whether every level is level.
+MUNI_NODISCARD static bool Uniform(const uint8_t* levels, size_t count, uint8_t level)
+{
+    uint8_t differs = 0;
+    for (size_t k = 0; k < count; k++)
+    {
+        differs |= (uint8_t)(levels[k] ^ level);
+    }
+    return differs == 0;
 }
 
 // The runs being collected; count goes on past capacity.
@@ -243,6 +253,22 @@ muniResult muniReorderBidiLine(const char* line, const uint8_t* levels, size_t l
         !LevelsInRange(levels, length))
     {
         return muni_errorInvalid;
+    }
+    // A line at the paragraph level throughout, as left-to-right text
+    // with nothing that raises a level is, is one run: rule L1 only sets
+    // levels to the paragraph's, so no code point needs reading.
+    if (Uniform(levels, length, paragraphLevel))
+    {
+        *countOut = length != 0 ? 1 : 0;
+        if (*countOut > capacity)
+        {
+            return muni_errorCapacity;
+        }
+        if (length != 0)
+        {
+            runsOut[0] = (muniBidiRun){0, length, paragraphLevel};
+        }
+        return muni_success;
     }
     // Every run holds at least one byte, so with a capacity of length
     // they fit; with less, they are counted first, so that runsOut which do
