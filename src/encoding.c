@@ -13,6 +13,50 @@
 
 #include <string.h>
 
+muniResult muniStepUtf8Slow(const uint8_t* bytes, size_t length, uint32_t* codePointOut,
+                            size_t* sizeOut)
+{
+    uint8_t first = bytes[0];
+    *codePointOut = MUNI_REPLACEMENT_CHARACTER;
+    *sizeOut = 1;
+    if (first < 0x80)
+    {
+        *codePointOut = first;
+        return muni_success;
+    }
+    muniUtf8Lead lead;
+    muniResult status = muniClassifyUtf8Lead(first, &lead);
+    if (status != muni_success)
+    {
+        return status;
+    }
+    uint32_t codePoint = lead.payload;
+    for (size_t i = 1; i <= lead.continuations; i++)
+    {
+        *sizeOut = i;
+        if (i >= length)
+        {
+            return muni_errorUtf8Truncated;
+        }
+        uint8_t byte = bytes[i];
+        uint8_t low = i == 1 ? lead.low : 0x80;
+        uint8_t high = i == 1 ? lead.high : 0xBF;
+        if (byte < low || byte > high)
+        {
+            bool continuation = byte >= 0x80 && byte <= 0xBF;
+            if (i == 1 && continuation)
+            {
+                return byte < low ? lead.belowLow : lead.aboveHigh;
+            }
+            return muni_errorUtf8Continuation;
+        }
+        codePoint = (codePoint << 6) | (byte & 0x3Fu);
+    }
+    *codePointOut = codePoint;
+    *sizeOut = lead.continuations + 1;
+    return muni_success;
+}
+
 MUNI_NODISCARD static bool IsHighSurrogate(uint32_t unit)
 {
     return unit >= 0xD800 && unit <= 0xDBFF;
