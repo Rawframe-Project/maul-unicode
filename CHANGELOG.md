@@ -9,27 +9,63 @@ could change the API, the ABI and every data format.
 
 ## [1.3.1](https://github.com/Rawframe-Project/maul-unicode/compare/v1.3.0...v1.3.1) (2026-11-29)
 
-
-### Fixed
-
-* **generator:** check the keycap sequences by base, not by count ([#305](https://github.com/Rawframe-Project/maul-unicode/issues/305)) ([b4ad170](https://github.com/Rawframe-Project/maul-unicode/commit/b4ad1706ad31c6f23be4d828fd3c783c4e6bdd75)), closes [#303](https://github.com/Rawframe-Project/maul-unicode/issues/303)
-
-
 ### Changed
 
-* **bidi:** look up each code point's class fewer times ([#317](https://github.com/Rawframe-Project/maul-unicode/issues/317)) ([8f7a304](https://github.com/Rawframe-Project/maul-unicode/commit/8f7a30402db547fb1d715509cc6a3d4bdc6c5745))
-* **bidi:** resolve and order left-to-right text in one reading ([#328](https://github.com/Rawframe-Project/maul-unicode/issues/328)) ([a5e6125](https://github.com/Rawframe-Project/maul-unicode/commit/a5e61259d3e6f7000ae7a036f9efbd6ae9e8735a))
-* **case:** look up each code point once and copy what does not change ([#316](https://github.com/Rawframe-Project/maul-unicode/issues/316)) ([761d53c](https://github.com/Rawframe-Project/maul-unicode/commit/761d53c0176651a90e661c258a064b9080d8adf0))
-* **encoding:** decode two- and three-byte UTF-8 inline ([#327](https://github.com/Rawframe-Project/maul-unicode/issues/327)) ([70dcdfd](https://github.com/Rawframe-Project/maul-unicode/commit/70dcdfdcfd85df3abb63f8ab69fd9f86ba90192a))
-* **generator:** look up grapheme properties in one table ([#321](https://github.com/Rawframe-Project/maul-unicode/issues/321)) ([ef74565](https://github.com/Rawframe-Project/maul-unicode/commit/ef7456559a96d4b4277dc0b4a88b9d5eb4f1ee5e))
-* **generator:** read ASCII from an array in the segmentation tables ([#320](https://github.com/Rawframe-Project/maul-unicode/issues/320)) ([c11aa77](https://github.com/Rawframe-Project/maul-unicode/commit/c11aa7734a5860a3e6c52f9f4a9e8999372b1888))
-* **line:** decide most line breaks from a table of class pairs ([#326](https://github.com/Rawframe-Project/maul-unicode/issues/326)) ([6e5238f](https://github.com/Rawframe-Project/maul-unicode/commit/6e5238ff06f27e200c83c8a9f90987ad384d80b7))
-* **normalize:** copy text that is already normalized ([#314](https://github.com/Rawframe-Project/maul-unicode/issues/314)) ([f3f8526](https://github.com/Rawframe-Project/maul-unicode/commit/f3f852637a382180a9e4f10dad7f2a4503ab7358))
-* **script:** look up one property per code point in script runs ([#318](https://github.com/Rawframe-Project/maul-unicode/issues/318)) ([8b4683a](https://github.com/Rawframe-Project/maul-unicode/commit/8b4683a04df1f871bffd324a4a73e3ea018ca68a))
-* **segment:** decide before a grapheme Other without the full rules ([#322](https://github.com/Rawframe-Project/maul-unicode/issues/322)) ([f5f3d45](https://github.com/Rawframe-Project/maul-unicode/commit/f5f3d45c86493d71481c893c57829f8fcea6b332))
-* **segment:** decide most word boundaries from a table of class pairs ([#325](https://github.com/Rawframe-Project/maul-unicode/issues/325)) ([b13106d](https://github.com/Rawframe-Project/maul-unicode/commit/b13106d568d2bb56781a59d0b0d7121b97583a05))
-* **segment:** find grapheme boundaries many per engine call ([#324](https://github.com/Rawframe-Project/maul-unicode/issues/324)) ([6c3731b](https://github.com/Rawframe-Project/maul-unicode/commit/6c3731b54934c8cb84a9ecafb9a9dfb40fcf24c2))
-* **segment:** read ASCII without the table in grapheme clusters ([#319](https://github.com/Rawframe-Project/maul-unicode/issues/319)) ([fb6f497](https://github.com/Rawframe-Project/maul-unicode/commit/fb6f4973a73cff18eae30c0546c075b46c59c509))
+Faster almost everywhere, with the same results: no function gives a
+different answer, and `MUNI_RESULTS_VERSION` stays where it was. The
+figures are the instructions per byte, counted with cachegrind, against
+1.3.0 on 64 KiB of three texts: Latin; Russian, Greek, Arabic, Hebrew and
+Hindi mixed; and Chinese and Japanese. They come from the benchmark in
+`tools/oracle/bench/`, which runs the same work through ICU4C and ICU4X.
+
+- Normalization to NFC and NFKC copies text that is already normalized
+  instead of rebuilding it: 80 to 88% fewer instructions on all three
+  texts. NFD takes 19 to 59% fewer
+  ([#314](https://github.com/Rawframe-Project/maul-unicode/pull/314)).
+- Case mapping and folding look up each code point once and copy what
+  does not change: 40 to 75% fewer instructions
+  ([#316](https://github.com/Rawframe-Project/maul-unicode/pull/316)).
+- Bidi resolves and orders left-to-right text, most UI strings, without
+  reading it twice and without the table for most scripts: 83 to 94%
+  fewer instructions on left-to-right text, and 52% fewer on the text
+  with Arabic and Hebrew paragraphs
+  ([#317](https://github.com/Rawframe-Project/maul-unicode/pull/317),
+  [#328](https://github.com/Rawframe-Project/maul-unicode/pull/328)).
+- Line breaking decides most breaks from a table of class pairs: 28 to
+  40% fewer instructions through `muniFindLineBreaks`, and 23 to 36%
+  fewer through an iterator
+  ([#320](https://github.com/Rawframe-Project/maul-unicode/pull/320),
+  [#326](https://github.com/Rawframe-Project/maul-unicode/pull/326)).
+- Grapheme clusters: `muniFindGraphemeBreaks` takes 57 to 69% fewer
+  instructions, and an iterator 31 to 36% fewer. One table now holds the
+  properties the rules read, and `muniFindGraphemeBreaks` collects many
+  boundaries per step
+  ([#319](https://github.com/Rawframe-Project/maul-unicode/pull/319),
+  [#321](https://github.com/Rawframe-Project/maul-unicode/pull/321),
+  [#322](https://github.com/Rawframe-Project/maul-unicode/pull/322),
+  [#324](https://github.com/Rawframe-Project/maul-unicode/pull/324)).
+- Word boundaries take 16 to 32% fewer instructions through
+  `muniFindWordBreaks` and 12 to 25% fewer through an iterator; sentence
+  boundaries 6 to 29% fewer, and script runs 10 to 40% fewer
+  ([#318](https://github.com/Rawframe-Project/maul-unicode/pull/318),
+  [#320](https://github.com/Rawframe-Project/maul-unicode/pull/320),
+  [#325](https://github.com/Rawframe-Project/maul-unicode/pull/325)).
+- UTF-8 decoding, which every call above does, handles two- and
+  three-byte sequences inline
+  ([#327](https://github.com/Rawframe-Project/maul-unicode/pull/327)).
+- The generated tables grow by 4,918 bytes, all within their ceilings:
+  - 4,451 for a new table of the normalization quick checks, which lets
+    NFC and NFKC find text they can copy;
+  - 128 each for the word, sentence and line break tables, which now
+    read ASCII from an array;
+  - 83 for the merged grapheme table.
+
+A program that calls `muniFind*Breaks` or `muniFindScriptRuns` twice,
+once with no room to count and once to fill, does the work twice. With
+a first guess at the capacity, a second call is needed only on
+`muni_errorCapacity`, which gives the exact count. Every boundary lies
+after at least one byte, so a capacity of the text's length always
+suffices.
 
 ## [1.3.0](https://github.com/Rawframe-Project/maul-unicode/compare/v1.2.0...v1.3.0) (2026-11-28)
 
