@@ -7,6 +7,30 @@ minor and patch only: the API only grows, and a change of results moves
 `MUNI_RESULTS_VERSION` and is named here. Before 1.0.0, any release
 could change the API, the ABI and every data format.
 
+## [1.3.3](https://github.com/Rawframe-Project/maul-unicode/compare/v1.3.2...v1.3.3) (2026-11-29)
+
+### Changed
+
+Faster word and sentence boundaries, with the same results: no function
+gives a different answer, and `MUNI_RESULTS_VERSION` stays where it was.
+The figures are the instructions per byte, counted with cachegrind
+against 1.3.2, on the three texts of the benchmark in
+`tools/oracle/bench/`.
+
+- `muniFindWordBreaks` takes 25 to 33% fewer instructions. It now
+  collects many boundaries per step, reading most text in a loop over
+  the table of word class pairs. On Latin text it matches ICU4X, and on
+  Chinese and Japanese it takes 0.71 times ICU4X's instructions. Word
+  iterators take about the same as before
+  ([#335](https://github.com/Rawframe-Project/maul-unicode/pull/335)).
+- Sentence boundaries take 20 to 44% fewer instructions, through
+  `muniFindSentenceBreaks` and through an iterator alike. Between the
+  ends of sentences they read only each code point's class, since a
+  sentence can break only after a terminator or a paragraph separator.
+  On Latin, Chinese and Japanese text they take 0.70 to 0.74 times
+  ICU4X's instructions
+  ([#337](https://github.com/Rawframe-Project/maul-unicode/pull/337)).
+
 ## [1.3.2](https://github.com/Rawframe-Project/maul-unicode/compare/v1.3.1...v1.3.2) (2026-11-29)
 
 ### Fixed
