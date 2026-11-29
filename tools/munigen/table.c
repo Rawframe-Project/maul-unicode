@@ -13,7 +13,8 @@
 // which are split again. The search tries up to MAX_SPLITS splits with
 // k from 1 to 9 at each, stores the values in 1, 2, 4 or 8 bits and each
 // index in 8 or 16 bits, and keeps the smallest result. Code points at
-// or above highStart all share highValue and are not stored.
+// or above highStart all share highValue and are not stored. A table on
+// a hot path may cap its splits, trading bytes for a shorter lookup.
 
 #define MAX_SPLITS 4
 
@@ -236,7 +237,7 @@ static uint32_t Lookup(const Table* table, uint32_t codePoint)
     return item;
 }
 
-static Table BuildTable(const uint16_t* values, const char* name)
+static Table BuildTable(const uint16_t* values, const char* name, int splits)
 {
     Table table = {0};
     table.highValue = values[CODE_POINTS - 1];
@@ -251,7 +252,7 @@ static Table BuildTable(const uint16_t* values, const char* name)
     {
         array.items[c] = values[c];
     }
-    table.plan = SearchPlan(&array, 0, MAX_SPLITS);
+    table.plan = SearchPlan(&array, 0, splits);
     FreeArray(&array);
     if (table.plan.bytes == SIZE_MAX)
     {
@@ -318,11 +319,11 @@ static void WriteRead(FILE* file, int level, int bits, const char* index)
 // Writes src/generated/<fileName>.c defining muniLookup<symbol> and
 // muni<symbol>Hash. With ascii, an array of the 128 ASCII values, read
 // before the trie, comes first and counts toward the table's bytes.
-static void WriteTableOf(const uint16_t* values, bool wide, bool ascii, uint64_t hash,
+static void WriteTableOf(const uint16_t* values, bool wide, bool ascii, int splits, uint64_t hash,
                          const char* fileName, const char* symbol, const char* description,
                          const char* inputs)
 {
-    Table table = BuildTable(values, symbol);
+    Table table = BuildTable(values, symbol, splits);
     const char* type = wide ? "uint16_t" : "uint8_t";
     const Plan* plan = &table.plan;
     if (ascii && wide)
@@ -398,7 +399,7 @@ static void WriteTableOf(const uint16_t* values, bool wide, bool ascii, uint64_t
 
 // Writes src/generated/<fileName>.c for a property of 8-bit values: the
 // lookup returns uint8_t, and the hash covers one byte per code point.
-static void WriteByteTable(const uint8_t* values, bool ascii, const char* fileName,
+static void WriteByteTable(const uint8_t* values, bool ascii, int splits, const char* fileName,
                            const char* symbol, const char* description, const char* inputs)
 {
     uint16_t* wide = Allocate(sizeof(uint16_t) * CODE_POINTS);
@@ -406,21 +407,31 @@ static void WriteByteTable(const uint8_t* values, bool ascii, const char* fileNa
     {
         wide[c] = values[c];
     }
-    WriteTableOf(wide, false, ascii, HashBytes(values, CODE_POINTS), fileName, symbol, description,
-                 inputs);
+    WriteTableOf(wide, false, ascii, splits, HashBytes(values, CODE_POINTS), fileName, symbol,
+                 description, inputs);
     free(wide);
 }
 
 void WriteTable(const uint8_t* values, const char* fileName, const char* symbol,
                 const char* description, const char* inputs)
 {
-    WriteByteTable(values, false, fileName, symbol, description, inputs);
+    WriteByteTable(values, false, MAX_SPLITS, fileName, symbol, description, inputs);
+}
+
+void WriteShallowTable(const uint8_t* values, int levels, const char* fileName, const char* symbol,
+                       const char* description, const char* inputs)
+{
+    if (levels < 1 || levels > MAX_SPLITS + 1)
+    {
+        Fail("%s: a table has 1 to %d levels", symbol, MAX_SPLITS + 1);
+    }
+    WriteByteTable(values, false, levels - 1, fileName, symbol, description, inputs);
 }
 
 void WriteAsciiTable(const uint8_t* values, const char* fileName, const char* symbol,
                      const char* description, const char* inputs)
 {
-    WriteByteTable(values, true, fileName, symbol, description, inputs);
+    WriteByteTable(values, true, MAX_SPLITS, fileName, symbol, description, inputs);
 }
 
 // Writes src/generated/<fileName>.c for a property of 16-bit values: the
@@ -435,8 +446,8 @@ void WriteWideTable(const uint16_t* values, const char* fileName, const char* sy
         bytes[2 * c] = (uint8_t)values[c];
         bytes[2 * c + 1] = (uint8_t)(values[c] >> 8);
     }
-    WriteTableOf(values, true, false, HashBytes(bytes, 2 * (size_t)CODE_POINTS), fileName, symbol,
-                 description, inputs);
+    WriteTableOf(values, true, false, MAX_SPLITS, HashBytes(bytes, 2 * (size_t)CODE_POINTS),
+                 fileName, symbol, description, inputs);
     free(bytes);
 }
 
