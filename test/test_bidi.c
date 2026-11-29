@@ -554,6 +554,105 @@ static void TestLeftToRightParagraphs(void)
           "trailing spaces take the paragraph level, in visual order");
 }
 
+// Whether a code point is one the explicit and implicit rules or P1
+// read: R, AL, AN, an explicit formatting character or B.
+static bool RaisesOrSeparates(uint32_t c)
+{
+    int32_t type = muniGetBidiClass(c);
+    return type == muni_bcR || type == muni_bcAl || type == muni_bcAn || type == muni_bcB ||
+           (type >= muni_bcLre && type <= muni_bcPdi);
+}
+
+// Resolves a letter and the code points from first to end, which raise
+// and separate nothing, as one text of exactly its length; whether it is
+// one paragraph at level 0 throughout.
+static bool StaysLeftToRight(uint32_t first, uint32_t end)
+{
+    size_t length = 1;
+    for (uint32_t c = first; c < end; c++)
+    {
+        length += c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
+    }
+    char* text = malloc(length);
+    uint8_t* levels = malloc(length);
+    uint8_t* workspace = malloc(length);
+    bool zero = text != nullptr && levels != nullptr && workspace != nullptr;
+    size_t at = 1;
+    for (uint32_t c = first; zero && c < end; c++)
+    {
+        size_t size = 0;
+        zero = muniEncodeUtf8(c, text + at, length - at, &size) == muni_success;
+        at += size;
+    }
+    if (zero)
+    {
+        text[0] = 'a';
+        size_t paragraph = 0;
+        uint8_t level = 9;
+        zero = muniResolveBidi(text, length, muni_bidiLeftToRight, levels, workspace, &paragraph,
+                               &level) == muni_success &&
+               paragraph == length && level == 0;
+        for (size_t k = 0; zero && k < length; k++)
+        {
+            zero = levels[k] == 0;
+        }
+    }
+    free(text);
+    free(levels);
+    free(workspace);
+    return zero;
+}
+
+// Every code point that raises and separates nothing, after a letter at
+// level 0, in texts of up to 65536 of them: the whole text is one
+// paragraph at level 0, which the scan for left-to-right text decides,
+// for most of them without the table.
+static void TestEveryCodePointLeftToRight(void)
+{
+    int failures = 0;
+    uint32_t c = 0;
+    while (c <= 0x10FFFF)
+    {
+        if ((c >= 0xD800 && c <= 0xDFFF) || RaisesOrSeparates(c))
+        {
+            c += 1;
+            continue;
+        }
+        uint32_t first = c;
+        while (c <= 0x10FFFF && c - first < 65536 && !(c >= 0xD800 && c <= 0xDFFF) &&
+               !RaisesOrSeparates(c))
+        {
+            c += 1;
+        }
+        failures += StaysLeftToRight(first, c) ? 0 : 1;
+    }
+    CHECK(failures == 0, "every left-to-right code point keeps level 0");
+}
+
+// A line at the paragraph level throughout is one run, counted first
+// when there is no room for it; an empty line has none.
+static void TestOneRunLines(void)
+{
+    const uint8_t zeros[6] = {0, 0, 0, 0, 0, 0};
+    const uint8_t ones[4] = {1, 1, 1, 1};
+    muniBidiRun runs[2] = {{7, 7, 7}, {7, 7, 7}};
+    size_t count = 9;
+    CHECK(muniReorderBidiLine("abc de", zeros, 6, 0, runs, 2, &count) == muni_success &&
+              count == 1 && runs[0].start == 0 && runs[0].length == 6 && runs[0].level == 0 &&
+              runs[1].start == 7,
+          "a left-to-right line is one run");
+    count = 9;
+    CHECK(muniReorderBidiLine("abc de", zeros, 6, 0, nullptr, 0, &count) == muni_errorCapacity &&
+              count == 1,
+          "one run counted with no room");
+    count = 9;
+    CHECK(muniReorderBidiLine("", zeros, 0, 0, nullptr, 0, &count) == muni_success && count == 0,
+          "an empty line has no run");
+    CHECK(muniReorderBidiLine("××", ones, 4, 1, runs, 2, &count) == muni_success &&
+              count == 1 && runs[0].start == 0 && runs[0].length == 4 && runs[0].level == 1,
+          "a right-to-left line at its paragraph level is one run");
+}
+
 // The level of the byte probe bytes into the content of an FSI that
 // follows left-to-right embeddings (each raises the level by 2) and then
 // the given extra initiator.
@@ -861,6 +960,8 @@ static void TestBaseDirection(void)
 
 int main(void)
 {
+    TestEveryCodePointLeftToRight();
+    TestOneRunLines();
     TestCharacterFile();
     TestClassFile();
     TestParagraphsAndLines();
