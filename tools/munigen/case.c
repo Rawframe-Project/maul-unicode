@@ -24,6 +24,9 @@
 #define FLAG_CASED     1
 #define FLAG_IGNORABLE 2
 #define FLAG_SPECIAL   4
+// Shifted left by a kind: the mapping of that kind changes the code point,
+// a full mapping or a nonzero distance.
+#define FLAG_CHANGES 8
 
 enum
 {
@@ -239,7 +242,27 @@ static void AddUnits(uint16_t* pool, int* count, uint32_t codePoint)
     }
 }
 
-static void WriteCaseData(const CaseData* data)
+// One bit per block of 64 code points in U+0800 to U+FFFF, the three-byte
+// sequences of UTF-8, set when every code point of the block has record 0:
+// no mapping changes it and it is neither cased nor case-ignorable. The
+// blocks of surrogates stay clear, and so do those below U+0800, which a
+// three-byte sequence only reaches overlong.
+static void CaselessBlocks(const uint8_t* values, uint8_t bits[128])
+{
+    memset(bits, 0, 128);
+    for (uint32_t block = 0x800u >> 6; block < 0x10000u >> 6; block++)
+    {
+        uint32_t first = block << 6;
+        bool caseless = first < 0xD800u || first > 0xDFFFu;
+        for (uint32_t c = first; caseless && c < first + 64; c++)
+        {
+            caseless = values[c] == 0;
+        }
+        bits[block >> 3] |= caseless ? (uint8_t)(1u << (block & 7u)) : 0;
+    }
+}
+
+static void WriteCaseData(const CaseData* data, const uint8_t* values)
 {
     FILE* file = CreateOutput("case_data.c");
     fprintf(file, "// SPDX-License-Identifier: MIT\n// Copyright (c) 2026 Sirac Ozmen\n//\n");
@@ -292,10 +315,18 @@ static void WriteCaseData(const CaseData* data)
         fprintf(file, "%s0x%04X,", i % 8 == 0 ? "\n    " : " ", pool[i]);
     }
     fprintf(file, "\n};\n\nconst uint16_t muniCaseSpecialCount = %d;\n", data->specialCount);
+    uint8_t bits[128];
+    CaselessBlocks(values, bits);
+    fprintf(file, "\nconst uint8_t muniCaselessBlocks[128] = {");
+    for (int i = 0; i < 128; i++)
+    {
+        fprintf(file, "%s0x%02X,", i % 12 == 0 ? "\n    " : " ", bits[i]);
+    }
+    fprintf(file, "\n};\n");
     fclose(file);
     printf("%-24s %7d bytes  %d records, %d distances, %d specials\n", "CaseData",
            data->deltaCount * 4 + data->recordCount * 5 + data->specialCount * 6 + poolCount * 2 +
-               2,
+               2 + 128,
            data->recordCount, data->deltaCount, data->specialCount);
 }
 
@@ -576,11 +607,20 @@ void WriteCase(void)
             record[kind] = (uint8_t)DeltaIndex(&data, (int32_t)data.simple[kind][c] - (int32_t)c);
         }
         record[4] = data.flags[c];
+        for (int kind = 0; kind < 4; kind++)
+        {
+            bool changes = (data.flags[c] & FLAG_SPECIAL) != 0 || data.simple[kind][c] != c;
+            record[4] |= changes ? (uint8_t)(FLAG_CHANGES << kind) : 0;
+        }
         values[c] = (uint8_t)RecordIndex(&data, record);
     }
-    WriteTable(values, "case", "Case", "Case records",
-               "UnicodeData.txt, CaseFolding.txt and DerivedCoreProperties.txt");
-    WriteCaseData(&data);
+    WriteShallowTable(values, 3, "case", "Case", "Case records",
+                      "UnicodeData.txt, CaseFolding.txt and DerivedCoreProperties.txt");
+    if (data.records[0][4] != 0 || data.deltas[data.records[0][0]] != 0)
+    {
+        Fail("case record 0 must map every code point to itself, with no flags");
+    }
+    WriteCaseData(&data, values);
     WriteSoftDotted();
     WriteGreekLetters(&data);
     for (int kind = 0; kind < 4; kind++)
