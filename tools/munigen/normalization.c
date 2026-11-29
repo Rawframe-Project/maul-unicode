@@ -537,9 +537,13 @@ void WriteNormalization(void)
     {
         quickCheck[c] |= flags[c] != 0 ? 0x40 : 0; // muni_quickCheckMarked
     }
-    WriteTable(quickCheck, "quick_check", "QuickCheck",
-               "NFD_QC, NFKD_QC, NFC_QC and NFKC_QC, and a nonzero Canonical_Combining_Class",
-               "DerivedNormalizationProps.txt and UnicodeData.txt");
+    // Normalization reads it for every code point past U+009F, so it
+    // takes three levels: 2,802 bytes more than the smallest layout's
+    // five, for about a sixth fewer instructions outside Latin.
+    WriteShallowTable(
+        quickCheck, 3, "quick_check", "QuickCheck",
+        "NFD_QC, NFKD_QC, NFC_QC and NFKC_QC, and a nonzero Canonical_Combining_Class",
+        "DerivedNormalizationProps.txt and UnicodeData.txt");
     free(quickCheck);
     free(flags);
     static Blocks canonical;
