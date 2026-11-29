@@ -2211,6 +2211,106 @@ static void TestBreaksAroundRefusals(void)
           "a byte waiting from an earlier piece is a state error");
 }
 
+// The first code point of each class a property getter gives, below
+// U+20000, or 0xFFFFFFFF for a class no code point there has.
+static void FirstOfEachClass(int32_t (*get)(uint32_t), uint32_t* firsts, size_t count)
+{
+    for (size_t i = 0; i < count; i++)
+    {
+        firsts[i] = 0xFFFFFFFFu;
+    }
+    for (uint32_t c = 0; c < 0x20000; c++)
+    {
+        int32_t value = get(c);
+        if (value >= 0 && (size_t)value < count && firsts[value] == 0xFFFFFFFFu &&
+            (c < 0xD800 || c > 0xDFFF))
+        {
+            firsts[value] = c;
+        }
+    }
+}
+
+static int32_t WordClass(uint32_t codePoint)
+{
+    return muniGetWordBreak(codePoint);
+}
+
+static int32_t LineClass(uint32_t codePoint)
+{
+    return muniGetLineBreak(codePoint);
+}
+
+// Every three code points from the given ones, as UTF-8, through find.
+// The word and line rules answer most decisions from a table of class
+// pairs, which an assertion holds to the rules in order in every build
+// that keeps assertions; this reaches every pair of classes, after every
+// class, which the conformance files do not. The count is a checksum of
+// the boundaries, so the calls are not optimized away.
+static size_t FindEveryTriple(FindFn find, const uint32_t* codePoints, size_t count)
+{
+    size_t total = 0;
+    for (size_t i = 0; i < count; i++)
+    {
+        for (size_t j = 0; j < count; j++)
+        {
+            for (size_t k = 0; k < count; k++)
+            {
+                char text[12];
+                size_t length = 0;
+                uint32_t triple[3] = {codePoints[i], codePoints[j], codePoints[k]};
+                for (size_t n = 0; n < 3; n++)
+                {
+                    size_t size = 0;
+                    if (muniEncodeUtf8(triple[n], text + length, sizeof(text) - length, &size) !=
+                        muni_success)
+                    {
+                        return 0;
+                    }
+                    length += size;
+                }
+                size_t offsets[3];
+                size_t found = 0;
+                if (find(text, length, offsets, 3, &found) != muni_success || found == 0 ||
+                    offsets[found - 1] != length)
+                {
+                    return 0;
+                }
+                total += found;
+            }
+        }
+    }
+    return total;
+}
+
+static void TestClassPairs(void)
+{
+    uint32_t words[muni_wbWSegSpace + 1];
+    FirstOfEachClass(WordClass, words, muni_wbWSegSpace + 1);
+    uint32_t lines[muni_lbHh + 4];
+    FirstOfEachClass(LineClass, lines, muni_lbHh + 1);
+    // Classes LB1 resolves away fall back to a letter; U+25CC is the
+    // aksara LB28a takes among the letters, and the fullwidth parentheses
+    // are the East Asian OP and CP of LB30.
+    size_t lineCount = muni_lbHh + 1;
+    for (size_t i = 0; i < lineCount; i++)
+    {
+        lines[i] = lines[i] == 0xFFFFFFFFu ? 0x61 : lines[i];
+    }
+    lines[lineCount++] = 0x25CC;
+    lines[lineCount++] = 0xFF08;
+    lines[lineCount++] = 0xFF09;
+    bool everyWordClass = true;
+    for (size_t i = 0; i <= muni_wbWSegSpace; i++)
+    {
+        everyWordClass = everyWordClass && words[i] != 0xFFFFFFFFu;
+    }
+    CHECK(everyWordClass, "a code point of every Word_Break class");
+    CHECK(FindEveryTriple(muniFindWordBreaks, words, muni_wbWSegSpace + 1) > 0,
+          "every word class pair after every class");
+    CHECK(FindEveryTriple(FindLines, lines, lineCount) > 0,
+          "every line class pair after every class");
+}
+
 int main(void)
 {
     TestConformance();
@@ -2239,5 +2339,6 @@ int main(void)
     TestColumnUses();
     TestBreaksAround();
     TestBreaksAroundRefusals();
+    TestClassPairs();
     return s_failures == 0 ? 0 : 1;
 }
