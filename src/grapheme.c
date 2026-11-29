@@ -196,10 +196,37 @@ static uint8_t Lookup(const muniSegmenter* segmenter, uint32_t codePoint)
     return muniLookupGraphemeProperties(codePoint);
 }
 
-muniResult muniNextGraphemeSegment(muniSegmenter* segmenter, size_t* offsetOut)
+// The engine with the grapheme rules, in both entries below. The engine
+// is called here once, so it stays inlined with the rules (segmenter.h).
+static MUNI_ALWAYS_INLINE muniResult Step(muniSegmenter* segmenter, size_t* offsetOut)
 {
     // Decide never holds, so Decide stands in for the resolve rule too.
     return muniSegmenterNext(segmenter, offsetOut, Lookup, Decide, Decide, Absorb, nullptr);
+}
+
+muniResult muniNextGraphemeSegment(muniSegmenter* segmenter, size_t* offsetOut)
+{
+    return Step(segmenter, offsetOut);
+}
+
+muniResult muniFillGraphemeSegments(muniSegmenter* segmenter, size_t* offsets, size_t capacity,
+                                    size_t* countOut)
+{
+    size_t count = 0;
+    muniResult status = muni_success;
+    while (count < capacity)
+    {
+        size_t offset;
+        status = Step(segmenter, &offset);
+        if (status != muni_success)
+        {
+            break;
+        }
+        offsets[count] = offset;
+        count += 1;
+    }
+    *countOut = count;
+    return status;
 }
 
 // The rules read only the state muniGraphemeAdvance keeps.

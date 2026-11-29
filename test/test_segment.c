@@ -318,6 +318,26 @@ static void TestGraphemeEdges(void)
           "empty text has no boundaries");
     CHECK(muniFindGraphemeBreaks("ab", 2, nullptr, 0, &count) == muni_errorCapacity && count == 2,
           "measuring with no buffer");
+    // Past the caller's array the boundaries are only counted, more than
+    // one scratch array of them included; an array of exactly the count
+    // takes every one.
+    char letters[200];
+    memset(letters, 'a', sizeof(letters));
+    size_t many[201];
+    for (size_t i = 0; i < 201; i++)
+    {
+        many[i] = 7;
+    }
+    CHECK(muniFindGraphemeBreaks(letters, 200, many, 3, &count) == muni_errorCapacity &&
+              count == 200 && many[0] == 1 && many[2] == 3 && many[3] == 7,
+          "a short array takes the first boundaries and counts the rest");
+    bool all = muniFindGraphemeBreaks(letters, 200, many, 200, &count) == muni_success &&
+               count == 200 && many[200] == 7;
+    for (size_t i = 0; all && i < 200; i++)
+    {
+        all = many[i] == i + 1;
+    }
+    CHECK(all, "an array of exactly the count takes every boundary");
     // A family emoji: man, ZWJ, woman, ZWJ, girl is one cluster of 18 bytes.
     const char family[] =
         "\xF0\x9F\x91\xA8\xE2\x80\x8D\xF0\x9F\x91\xA9\xE2\x80\x8D\xF0\x9F\x91\xA7";
