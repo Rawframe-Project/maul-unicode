@@ -8,6 +8,8 @@
 // as bench/baseline.txt, it prints each speed's ratio to the recorded
 // one as well.
 
+#include "bench_clock.h"
+
 #include "maul-unicode/bidi.h"
 #include "maul-unicode/case.h"
 #include "maul-unicode/encoding.h"
@@ -19,7 +21,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 
 #define TEXT_BYTES (4u << 20)
 
@@ -38,13 +39,6 @@ static const char s_sample[] =
     "\xF0\x9F\x91\xA8\xE2\x80\x8D\xF0\x9F\x91\xA9\xE2\x80\x8D\xF0\x9F\x91\xA7 "
     "\xF0\x9F\x87\xB9\xF0\x9F\x87\xB7 "
     "\xD7\xA9\xD7\x9C\xD7\x95\xD7\x9D (\xD8\xB9\xD8\xB1\xD8\xA8\xD9\x8A 42).\n";
-
-static double Seconds(void)
-{
-    struct timespec now;
-    timespec_get(&now, TIME_UTC);
-    return (double)now.tv_sec + (double)now.tv_nsec * 1e-9;
-}
 
 typedef muniResult (*InitFn)(muniSegmentIterator*, const char*, size_t, bool);
 
@@ -269,9 +263,9 @@ static void RunFind(const char* name, FindFn find)
     size_t result = CountFound(find); // untimed, to warm up
     for (int run = 0; run < 5; run++)
     {
-        double start = Seconds();
+        double start = BenchSeconds();
         result = CountFound(find);
-        double elapsed = Seconds() - start;
+        double elapsed = BenchSeconds() - start;
         best = elapsed < best ? elapsed : best;
     }
     Report(name, best, result);
@@ -289,9 +283,9 @@ static void Run(const char* name, size_t (*work)(InitFn), InitFn init)
     size_t result = work(init); // untimed, to warm up
     for (int run = 0; run < 5; run++)
     {
-        double start = Seconds();
+        double start = BenchSeconds();
         result = work(init);
-        double elapsed = Seconds() - start;
+        double elapsed = BenchSeconds() - start;
         best = elapsed < best ? elapsed : best;
     }
     Report(name, best, result);
