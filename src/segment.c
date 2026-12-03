@@ -34,7 +34,10 @@ static inline unsigned Byte(const muniSegmentIterator* iterator, size_t offset)
 }
 
 // Whether the rules of a segmenter copied out of iterator hold what their
-// rule set writes, each flag's byte a 0 or 1 included.
+// rule set writes, each flag's byte a 0 or 1 included. The grapheme rules
+// and the anywhere level never hold, so their engine asks Decide, which
+// takes no muni_segmentEnd, about the end of a hold: an iterator of
+// theirs with a hold open is refused.
 MUNI_NODISCARD static MUNI_ALWAYS_INLINE bool RulesValid(const muniSegmenter* segmenter,
                                                          const muniSegmentIterator* iterator)
 {
@@ -43,7 +46,7 @@ MUNI_NODISCARD static MUNI_ALWAYS_INLINE bool RulesValid(const muniSegmenter* se
     case muni_segmentGrapheme:
     {
         const muniGraphemeRules* rules = &segmenter->rules.grapheme;
-        return segmenter->lineSettings == 0 && segmenter->holdKind == 0 &&
+        return segmenter->lineSettings == 0 && !segmenter->holding && segmenter->holdKind == 0 &&
                rules->previous <= muni_gcbLvt && rules->emoji <= muni_graphemeEmojiLast &&
                (Byte(iterator, offsetof(muniSegmenter, rules.grapheme.linker)) |
                 Byte(iterator, offsetof(muniSegmenter, rules.grapheme.oddRegional))) <= 1;
@@ -80,7 +83,8 @@ MUNI_NODISCARD static MUNI_ALWAYS_INLINE bool RulesValid(const muniSegmenter* se
         }
         if (muniLineStrictness(segmenter) == muni_lineBreakAnywhere)
         {
-            return segmenter->holdKind == 0 && rules->grapheme.previous <= muni_gcbLvt &&
+            return !segmenter->holding && segmenter->holdKind == 0 &&
+                   rules->grapheme.previous <= muni_gcbLvt &&
                    rules->grapheme.emoji <= muni_graphemeEmojiLast &&
                    (Byte(iterator, offsetof(muniSegmenter, rules.line.grapheme.linker)) |
                     Byte(iterator, offsetof(muniSegmenter, rules.line.grapheme.oddRegional))) <= 1;
