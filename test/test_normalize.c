@@ -509,13 +509,15 @@ static void TestMultibyteRuns(void)
               RunNormalizesTo("\xD0\xB0", count, "\xD0\xB9", muni_nfd, "\xD0\xB8\xCC\x86");
         // An overlong sequence and a surrogate end a run of ideographs and
         // are replaced, one U+FFFD per byte, with a letter after them so
-        // that neither is the last member of a run.
+        // that neither is the last member of a run. So does an ideograph
+        // cut by the end, or by a letter where its last byte belongs.
         all = all &&
               RunNormalizesTo("\xE4\xB8\x80", count, "\xE0\x80\x80x", muni_nfc,
                               "\xEF\xBF\xBD\xEF\xBF\xBD\xEF\xBF\xBDx") &&
               RunNormalizesTo("\xE4\xB8\x80", count, "\xED\xA0\x80x", muni_nfkc,
                               "\xEF\xBF\xBD\xEF\xBF\xBD\xEF\xBF\xBDx") &&
-              RunNormalizesTo("\xE4\xB8\x80", count, "\xE4\xB8", muni_nfc, "\xEF\xBF\xBD");
+              RunNormalizesTo("\xE4\xB8\x80", count, "\xE4\xB8", muni_nfc, "\xEF\xBF\xBD") &&
+              RunNormalizesTo("\xE4\xB8\x80", count, "\xE4\xB8xy", muni_nfc, "\xEF\xBF\xBDxy");
         if (!all)
         {
             printf("multibyte runs: %zu members before the last\n", count);
