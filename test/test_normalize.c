@@ -524,6 +524,46 @@ static void TestMultibyteRuns(void)
     CHECK(all, "runs of two- and three-byte code points end where they should");
 }
 
+// Every two-byte code point, inside a run between two letters, in every
+// form: the run reads its quick check from a flat array, and in every
+// build that keeps assertions an assertion holds each value read to the
+// QuickCheck table, which TestQuickCheckEverywhere holds to the UCD. The
+// result must be the code point normalized alone between the letters.
+static void TestTwoByteRuns(void)
+{
+    static const muniNormalForm forms[] = {muni_nfc, muni_nfd, muni_nfkc, muni_nfkd};
+    bool all = true;
+    for (uint32_t c = 0x80; c < 0x800 && all; c++)
+    {
+        char text[4] = {'a', (char)(0xC0 | c >> 6), (char)(0x80 | (c & 0x3F)), 'a'};
+        for (size_t i = 0; i < sizeof(forms) / sizeof(forms[0]) && all; i++)
+        {
+            char alone[64];
+            size_t aloneLength = 0;
+            char run[64];
+            size_t runLength = 0;
+            all = muniNormalize(text + 1, 2, forms[i], muni_convertStrict, alone, sizeof(alone),
+                                &aloneLength)
+                          .status == muni_success &&
+                  muniNormalize(text, 4, forms[i], muni_convertStrict, run, sizeof(run), &runLength)
+                          .status == muni_success;
+            // A starter composes with neither letter here, so the run is
+            // the letters around it normalized alone; a mark may compose
+            // with the letter before it.
+            if (all && muniGetCombiningClass(c) == 0)
+            {
+                all = runLength == aloneLength + 2 && run[0] == 'a' && run[runLength - 1] == 'a' &&
+                      memcmp(run + 1, alone, aloneLength) == 0;
+            }
+            if (!all)
+            {
+                printf("U+%04X form %d between letters\n", (unsigned)c, (int)forms[i]);
+            }
+        }
+    }
+    CHECK(all, "every two-byte code point in a run between letters");
+}
+
 // A mark is never copied as part of a run: between two letters after a
 // mark of class 240 (U+0345), every mark of a lower class still moves
 // before it, so b, U+0345, the mark and c normalize as b, the mark,
@@ -863,6 +903,7 @@ int main(void)
     TestCopiedRuns();
     TestAsciiRuns();
     TestMultibyteRuns();
+    TestTwoByteRuns();
     TestMarksAmongCopies();
     TestOverlap();
     TestNegativeKinds();

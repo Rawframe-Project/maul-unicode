@@ -55,6 +55,17 @@ MUNI_NODISCARD static bool IsInert(uint32_t codePoint, muniNormalForm form)
     return codePoint < 0xA0 || (muniLookupQuickCheck(codePoint) & mask) == 0;
 }
 
+// Whether a code point from U+0080 to U+07FF is inert in the form, from
+// its QuickCheck byte in the flat array of two-byte code points.
+MUNI_NODISCARD static bool InertTwo(uint32_t codePoint, muniNormalForm form)
+{
+    MUNI_ASSERT(codePoint >= 0x80 && codePoint < 0x800);
+    unsigned mask = s_quickCheckNo[form] | s_quickCheckMaybe[form] | muni_quickCheckMarked;
+    uint8_t bits = muniQuickCheckTwoByte[codePoint - 0x80];
+    MUNI_ASSERT(bits == muniLookupQuickCheck(codePoint));
+    return codePoint < 0xA0 || (bits & mask) == 0;
+}
+
 // Whether the three bytes at bytes, whose lead is E0 to EF, are an inert
 // code point in the form: 1 when they are, 0 when they are a well-formed
 // sequence that is not, and -1 to leave them to the decoder, when they
@@ -127,7 +138,7 @@ static size_t LastInert(const uint8_t* bytes, size_t length, size_t offset, size
         if (lead >= 0xC2 && lead <= 0xDF && length - end >= 2 && (bytes[end + 1] & 0xC0u) == 0x80u)
         {
             // Two bytes, most letters outside Latin and CJK, decoded here.
-            if (!IsInert((uint32_t)(lead & 0x1Fu) << 6 | (bytes[end + 1] & 0x3Fu), form))
+            if (!InertTwo((uint32_t)(lead & 0x1Fu) << 6 | (bytes[end + 1] & 0x3Fu), form))
             {
                 break;
             }
