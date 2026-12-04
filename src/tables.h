@@ -90,6 +90,10 @@ enum
 // point of it has quick check Yes in the form and combining class 0. The
 // blocks below U+0800 and of surrogates are clear.
 extern const uint8_t muniInertBlocks[4][128];
+// The QuickCheck byte of each code point from U+0080 to U+07FF, the
+// two-byte sequences of UTF-8, at codePoint - 0x80: the values
+// muniLookupQuickCheck gives, without its levels.
+extern const uint8_t muniQuickCheckTwoByte[0x780];
 uint8_t muniLookupQuickCheck(uint32_t codePoint);
 extern const uint64_t muniQuickCheckHash;
 // The Script table stores an index into muniScriptTags.

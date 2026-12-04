@@ -550,9 +550,15 @@ static void WriteInertBlocks(const uint8_t* quickCheck)
         }
         fprintf(file, "\n    },");
     }
+    fprintf(file, "\n};\n\nconst uint8_t muniQuickCheckTwoByte[0x780] = {");
+    for (uint32_t c = 0x80; c < 0x800; c++)
+    {
+        fprintf(file, "%s0x%02X,", (c - 0x80) % 12 == 0 ? "\n    " : " ", quickCheck[c]);
+    }
     fprintf(file, "\n};\n");
     fclose(file);
     printf("%-24s %7d bytes  4 forms\n", "InertBlocks", 4 * 128);
+    printf("%-24s %7d bytes  U+0080 to U+07FF\n", "QuickCheckTwoByte", 0x780);
 }
 
 void WriteNormalization(void)
