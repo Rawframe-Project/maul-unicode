@@ -85,6 +85,11 @@ enum
     muni_quickCheckNfkdNo = 0x20,
     muni_quickCheckMarked = 0x40,
 };
+// For each muniNormalForm, a bit per block of 64 code points from U+0800
+// to U+FFFF, by the block's index, code point >> 6: set when each code
+// point of it has quick check Yes in the form and combining class 0. The
+// blocks below U+0800 and of surrogates are clear.
+extern const uint8_t muniInertBlocks[4][128];
 uint8_t muniLookupQuickCheck(uint32_t codePoint);
 extern const uint64_t muniQuickCheckHash;
 // The Script table stores an index into muniScriptTags.

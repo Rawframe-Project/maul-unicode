@@ -446,6 +446,84 @@ static void TestAsciiRuns(void)
     CHECK(all, "a mark composes with the last of a run of ASCII at every offset");
 }
 
+// Normalizes prefix, repeated count times, then tail, in form, from its
+// own heap allocation, and whether it gives expected, prefix repeated as
+// many times before expectedTail.
+static bool RunNormalizesTo(const char* prefix, size_t count, const char* tail, muniNormalForm form,
+                            const char* expectedTail)
+{
+    char text[128];
+    char expected[128];
+    size_t length = 0;
+    size_t expectedLength = 0;
+    for (size_t i = 0; i < count; i++)
+    {
+        memcpy(text + length, prefix, strlen(prefix));
+        length += strlen(prefix);
+        memcpy(expected + expectedLength, prefix, strlen(prefix));
+        expectedLength += strlen(prefix);
+    }
+    memcpy(text + length, tail, strlen(tail));
+    length += strlen(tail);
+    memcpy(expected + expectedLength, expectedTail, strlen(expectedTail));
+    expectedLength += strlen(expectedTail);
+    char* source = malloc(length);
+    if (source == nullptr)
+    {
+        return false;
+    }
+    memcpy(source, text, length);
+    bool same = NormalizesTo(source, length, form, expected, expectedLength);
+    free(source);
+    return same;
+}
+
+// Runs of two- and three-byte code points are read without the general
+// decoder, and three-byte ones in a block where every code point is
+// inert without the table. Each case puts the code point that ends the
+// run, or the mark that changes its last member, after 0 to 6 members.
+static void TestMultibyteRuns(void)
+{
+    bool all = true;
+    for (size_t count = 0; count <= 6 && all; count++)
+    {
+        // U+4E00, an ideograph, in a block inert in every form.
+        all = all && RunNormalizesTo("\xE4\xB8\x80", count, "x", muni_nfc, "x") &&
+              RunNormalizesTo("\xE4\xB8\x80", count, "\xE4\xB8\x80\xCC\x81", muni_nfd,
+                              "\xE4\xB8\x80\xCC\x81");
+        // U+AC00 then U+11A8: the last syllable of the run takes the
+        // trailing consonant in the composing forms, and every syllable
+        // decomposes in NFD.
+        all = all &&
+              RunNormalizesTo("\xEA\xB0\x80", count, "\xEA\xB0\x80\xE1\x86\xA8", muni_nfc,
+                              "\xEA\xB0\x81") &&
+              RunNormalizesTo("\xEA\xB0\x80", count, "\xEA\xB0\x80\xE1\x86\xA8", muni_nfkc,
+                              "\xEA\xB0\x81");
+        // U+304C decomposes in NFD among hiragana, whose block holds such
+        // letters and so takes the table.
+        all = all && RunNormalizesTo("\xE3\x81\x82", count, "\xE3\x81\x8C", muni_nfd,
+                                     "\xE3\x81\x8B\xE3\x82\x99");
+        // A Cyrillic run: U+0438 and U+0306 compose into U+0439 in NFC,
+        // and U+0439 decomposes in NFD.
+        all = all && RunNormalizesTo("\xD0\xB0", count, "\xD0\xB8\xCC\x86", muni_nfc, "\xD0\xB9") &&
+              RunNormalizesTo("\xD0\xB0", count, "\xD0\xB9", muni_nfd, "\xD0\xB8\xCC\x86");
+        // An overlong sequence and a surrogate end a run of ideographs and
+        // are replaced, one U+FFFD per byte, with a letter after them so
+        // that neither is the last member of a run.
+        all = all &&
+              RunNormalizesTo("\xE4\xB8\x80", count, "\xE0\x80\x80x", muni_nfc,
+                              "\xEF\xBF\xBD\xEF\xBF\xBD\xEF\xBF\xBDx") &&
+              RunNormalizesTo("\xE4\xB8\x80", count, "\xED\xA0\x80x", muni_nfkc,
+                              "\xEF\xBF\xBD\xEF\xBF\xBD\xEF\xBF\xBDx") &&
+              RunNormalizesTo("\xE4\xB8\x80", count, "\xE4\xB8", muni_nfc, "\xEF\xBF\xBD");
+        if (!all)
+        {
+            printf("multibyte runs: %zu members before the last\n", count);
+        }
+    }
+    CHECK(all, "runs of two- and three-byte code points end where they should");
+}
+
 // A mark is never copied as part of a run: between two letters after a
 // mark of class 240 (U+0345), every mark of a lower class still moves
 // before it, so b, U+0345, the mark and c normalize as b, the mark,
@@ -784,6 +862,7 @@ int main(void)
     TestEdges();
     TestCopiedRuns();
     TestAsciiRuns();
+    TestMultibyteRuns();
     TestMarksAmongCopies();
     TestOverlap();
     TestNegativeKinds();

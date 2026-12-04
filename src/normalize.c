@@ -9,6 +9,7 @@
 
 #include "decompose.h"
 #include "encoding.h"
+#include "invariant.h"
 #include "normalizer.h"
 #include "overlap.h"
 #include "tables.h"
@@ -54,6 +55,36 @@ MUNI_NODISCARD static bool IsInert(uint32_t codePoint, muniNormalForm form)
     return codePoint < 0xA0 || (muniLookupQuickCheck(codePoint) & mask) == 0;
 }
 
+// Whether the three bytes at bytes, whose lead is E0 to EF, are an inert
+// code point in the form: 1 when they are, 0 when they are a well-formed
+// sequence that is not, and -1 to leave them to the decoder, when they
+// are ill-formed. The lead and second byte name a block of 64 code
+// points; in one of muniInertBlocks, as ideographs, Hangul syllables in
+// the composing forms and most other CJK text are, the code point is
+// inert without the table. Elsewhere it is computed from the bytes, so
+// it needs no decoding. Overlong sequences name the blocks below U+0800
+// and surrogates their own, which are clear and go to the decoder.
+static int InertThree(const uint8_t* bytes, muniNormalForm form)
+{
+    if ((bytes[1] & 0xC0u) != 0x80u || (bytes[2] & 0xC0u) != 0x80u)
+    {
+        return -1;
+    }
+    unsigned block = (unsigned)(bytes[0] & 0x0Fu) << 6 | (bytes[1] & 0x3Fu);
+    uint32_t codePoint = (uint32_t)block << 6 | (bytes[2] & 0x3Fu);
+    if (((muniInertBlocks[form][block >> 3] >> (block & 7u)) & 1u) != 0)
+    {
+        MUNI_ASSERT(codePoint >= 0x800 && (codePoint < 0xD800 || codePoint > 0xDFFF) &&
+                    IsInert(codePoint, form));
+        return 1;
+    }
+    if (codePoint < 0x800 || (codePoint >= 0xD800 && codePoint <= 0xDFFF))
+    {
+        return -1;
+    }
+    return IsInert(codePoint, form) ? 1 : 0;
+}
+
 // Where the run of ASCII bytes that starts at offset ends: a word of
 // eight bytes at a time while no byte of it has its high bit set, then
 // byte by byte. Latin text is mostly such runs.
@@ -90,6 +121,30 @@ static size_t LastInert(const uint8_t* bytes, size_t length, size_t offset, size
         {
             end = AsciiEnd(bytes, length, end + 1);
             last = end - 1;
+            continue;
+        }
+        uint8_t lead = bytes[end];
+        if (lead >= 0xC2 && lead <= 0xDF && length - end >= 2 && (bytes[end + 1] & 0xC0u) == 0x80u)
+        {
+            // Two bytes, most letters outside Latin and CJK, decoded here.
+            if (!IsInert((uint32_t)(lead & 0x1Fu) << 6 | (bytes[end + 1] & 0x3Fu), form))
+            {
+                break;
+            }
+            last = end;
+            end += 2;
+            continue;
+        }
+        int inert =
+            (lead & 0xF0u) == 0xE0u && length - end >= 3 ? InertThree(bytes + end, form) : -1;
+        if (inert == 0)
+        {
+            break;
+        }
+        if (inert > 0)
+        {
+            last = end;
+            end += 3;
             continue;
         }
         uint32_t codePoint;
