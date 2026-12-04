@@ -77,9 +77,10 @@ void WriteTable(const uint8_t* values, const char* fileName, const char* symbol,
 void WriteShallowTable(const uint8_t* values, int levels, const char* fileName, const char* symbol,
                        const char* description, const char* inputs);
 
-// The same with an array of the 128 ASCII values that the lookup reads
-// before the trie, for the tables the segmentation rules read per code
-// point: 128 bytes more, for a lookup without the trie on ASCII.
+// The same with an array of the values below U+0800 that the lookup
+// reads before the trie, for the tables the segmentation rules read per
+// code point: 2,048 bytes more, for a lookup without the trie on ASCII
+// and the two-byte code points.
 void WriteAsciiTable(const uint8_t* values, const char* fileName, const char* symbol,
                      const char* description, const char* inputs);
 
