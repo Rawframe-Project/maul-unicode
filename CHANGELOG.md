@@ -7,6 +7,23 @@ minor and patch only: the API only grows, and a change of results moves
 `MUNI_RESULTS_VERSION` and is named here. Before 1.0.0, any release
 could change the API, the ABI and every data format.
 
+## [1.3.4](https://github.com/Rawframe-Project/maul-unicode/compare/v1.3.3...v1.3.4) (2026-12-04)
+
+
+### Fixed
+
+* **segment:** refuse a grapheme or anywhere iterator with a hold open ([#342](https://github.com/Rawframe-Project/maul-unicode/issues/342)) ([d2803a9](https://github.com/Rawframe-Project/maul-unicode/commit/d2803a9a80afb3868d1b1da703a02d58e94ce7d4))
+
+
+### Changed
+
+* **case:** copy caseless CJK text without decoding it or the table ([#339](https://github.com/Rawframe-Project/maul-unicode/issues/339)) ([4c67f8d](https://github.com/Rawframe-Project/maul-unicode/commit/4c67f8d6b67597b593cf1701bb9f0c0c506163da))
+* **case:** read two-byte case records from a flat array ([#348](https://github.com/Rawframe-Project/maul-unicode/issues/348)) ([ad02a13](https://github.com/Rawframe-Project/maul-unicode/commit/ad02a139d9ad32164863194d11b2ba1288866ef9))
+* **normalize:** copy CJK runs by block, decode two-byte runs inline ([#345](https://github.com/Rawframe-Project/maul-unicode/issues/345)) ([2a1e59d](https://github.com/Rawframe-Project/maul-unicode/commit/2a1e59d87049a199c40f257f84fd931db77a8218))
+* **normalize:** decompose Hangul syllables without the tables ([#343](https://github.com/Rawframe-Project/maul-unicode/issues/343)) ([a89cddb](https://github.com/Rawframe-Project/maul-unicode/commit/a89cddbf53a38a04b3396034847f82adb36bc7d1))
+* **normalize:** read two-byte quick checks from a flat array ([#347](https://github.com/Rawframe-Project/maul-unicode/issues/347)) ([9ea7d7c](https://github.com/Rawframe-Project/maul-unicode/commit/9ea7d7c661da83127791a314e02957514a392cd9))
+* **normalize:** scan ASCII a word at a time, count rank bits inline ([#344](https://github.com/Rawframe-Project/maul-unicode/issues/344)) ([76b02c2](https://github.com/Rawframe-Project/maul-unicode/commit/76b02c207684805ab5550cc1e4bdd28bbd0da03b))
+
 ## [1.3.3](https://github.com/Rawframe-Project/maul-unicode/compare/v1.3.2...v1.3.3) (2026-11-29)
 
 ### Changed
