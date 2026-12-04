@@ -393,6 +393,59 @@ static void TestCopiedRuns(void)
           "a run cut by the capacity writes what fits and counts the rest");
 }
 
+// A run of ASCII is scanned eight bytes at a time. A mark after it, at
+// every offset from a word's start and past the scan's last full word,
+// still composes with the last letter of the run, or a decomposing letter
+// still ends it; each text lies alone in its heap allocation.
+static void TestAsciiRuns(void)
+{
+    bool all = true;
+    for (size_t before = 0; before <= 20 && all; before++)
+    {
+        for (size_t after = 0; after <= 10 && all; after++)
+        {
+            char decomposed[40];
+            char composed[40];
+            size_t d = 0;
+            size_t c = 0;
+            for (size_t i = 0; i < before; i++)
+            {
+                decomposed[d++] = (char)('a' + i % 26);
+                composed[c++] = (char)('a' + i % 26);
+            }
+            memcpy(decomposed + d, "e\xCC\x81", 3); // e and U+0301
+            d += 3;
+            memcpy(composed + c, "\xC3\xA9", 2); // U+00E9
+            c += 2;
+            for (size_t i = 0; i < after; i++)
+            {
+                decomposed[d++] = (char)('z' - i % 26);
+                composed[c++] = (char)('z' - i % 26);
+            }
+            char* source = malloc(d);
+            char* target = malloc(c);
+            all = source != nullptr && target != nullptr;
+            if (all)
+            {
+                memcpy(source, decomposed, d);
+                memcpy(target, composed, c);
+                all = NormalizesTo(source, d, muni_nfc, composed, c) &&
+                      NormalizesTo(source, d, muni_nfkc, composed, c) &&
+                      NormalizesTo(target, c, muni_nfd, decomposed, d) &&
+                      NormalizesTo(target, c, muni_nfkd, decomposed, d) &&
+                      NormalizesTo(source, d, muni_nfd, decomposed, d);
+            }
+            if (!all)
+            {
+                printf("ASCII runs: %zu letters before the mark, %zu after\n", before, after);
+            }
+            free(source);
+            free(target);
+        }
+    }
+    CHECK(all, "a mark composes with the last of a run of ASCII at every offset");
+}
+
 // A mark is never copied as part of a run: between two letters after a
 // mark of class 240 (U+0345), every mark of a lower class still moves
 // before it, so b, U+0345, the mark and c normalize as b, the mark,
@@ -730,6 +783,7 @@ int main(void)
     TestLimitsAndErrors();
     TestEdges();
     TestCopiedRuns();
+    TestAsciiRuns();
     TestMarksAmongCopies();
     TestOverlap();
     TestNegativeKinds();
