@@ -183,6 +183,10 @@ extern const uint16_t muniCaseSpecialCount;
 // 0, which maps it to itself in every kind with no flags. The blocks below
 // U+0800 and of surrogates are clear.
 extern const uint8_t muniCaselessBlocks[128];
+// The case record index of each code point from U+0080 to U+07FF, the
+// two-byte sequences of UTF-8, at codePoint - 0x80: what muniLookupCase
+// gives, without its levels.
+extern const uint8_t muniCaseTwoByte[0x780];
 // Soft_Dotted, as sorted ranges: the first code point in the low 21
 // bits, the number of code points after it above them.
 extern const uint32_t muniSoftDotted[];

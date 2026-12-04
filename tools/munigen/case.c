@@ -317,6 +317,12 @@ static void WriteCaseData(const CaseData* data, const uint8_t* values)
     fprintf(file, "\n};\n\nconst uint16_t muniCaseSpecialCount = %d;\n", data->specialCount);
     uint8_t bits[128];
     CaselessBlocks(values, bits);
+    fprintf(file, "\nconst uint8_t muniCaseTwoByte[0x780] = {");
+    for (uint32_t c = 0x80; c < 0x800; c++)
+    {
+        fprintf(file, "%s%u,", (c - 0x80) % 16 == 0 ? "\n    " : " ", values[c]);
+    }
+    fprintf(file, "\n};\n");
     fprintf(file, "\nconst uint8_t muniCaselessBlocks[128] = {");
     for (int i = 0; i < 128; i++)
     {
@@ -326,7 +332,7 @@ static void WriteCaseData(const CaseData* data, const uint8_t* values)
     fclose(file);
     printf("%-24s %7d bytes  %d records, %d distances, %d specials\n", "CaseData",
            data->deltaCount * 4 + data->recordCount * 5 + data->specialCount * 6 + poolCount * 2 +
-               2 + 128,
+               2 + 128 + 0x780,
            data->recordCount, data->deltaCount, data->specialCount);
 }
 
