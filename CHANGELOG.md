@@ -7,6 +7,57 @@ minor and patch only: the API only grows, and a change of results moves
 `MUNI_RESULTS_VERSION` and is named here. Before 1.0.0, any release
 could change the API, the ABI and every data format.
 
+## [1.3.4](https://github.com/Rawframe-Project/maul-unicode/compare/v1.3.3...v1.3.4) (2026-12-04)
+
+### Fixed
+
+- A segment iterator whose bytes a caller changed by hand to show a hold
+  open, on a grapheme iterator or a line iterator at the anywhere level,
+  tripped an assertion at the end of its text in builds that keep
+  assertions. Neither rule set ever holds, and such an iterator is now
+  refused with `muni_errorInvalid`. Release builds read nothing outside
+  the state either way, and an iterator an init call set up is not
+  affected
+  ([#341](https://github.com/Rawframe-Project/maul-unicode/issues/341),
+  [#342](https://github.com/Rawframe-Project/maul-unicode/pull/342)).
+
+### Changed
+
+Faster normalization and case mapping, with the same results: no
+function gives a different answer, and `MUNI_RESULTS_VERSION` stays
+where it was. The figures are the instructions per byte, counted with
+cachegrind against 1.3.3, on the three texts of the benchmark in
+`tools/oracle/bench/`.
+
+- Normalization takes fewer instructions on all three texts:
+  - Latin: NFC and NFKC 51 to 52% fewer, NFD 16% fewer. Runs of ASCII
+    are scanned eight bytes at a time.
+  - Chinese, Japanese and Korean: NFD 43% fewer, NFC 27% and NFKC 23%
+    fewer. Hangul syllables decompose by arithmetic, and runs of code
+    points in blocks that are inert in the form are copied without
+    decoding them or the table.
+  - Russian, Greek, Arabic, Hebrew and Hindi: NFC and NFKC 22% fewer,
+    NFD 14% fewer. The quick check of a two-byte code point comes from a
+    flat array.
+  ([#343](https://github.com/Rawframe-Project/maul-unicode/pull/343),
+  [#344](https://github.com/Rawframe-Project/maul-unicode/pull/344),
+  [#345](https://github.com/Rawframe-Project/maul-unicode/pull/345),
+  [#347](https://github.com/Rawframe-Project/maul-unicode/pull/347)).
+- Case mapping and folding take about half the instructions on Chinese,
+  Japanese and Korean text, and 15 to 27% fewer on the other alphabets.
+  Text in blocks where nothing changes case is copied without decoding
+  it or the table, and a two-byte code point takes its case record from
+  a flat array. On Latin text lowercasing and folding take 7 and 12%
+  fewer, and uppercasing the same as before
+  ([#339](https://github.com/Rawframe-Project/maul-unicode/pull/339),
+  [#348](https://github.com/Rawframe-Project/maul-unicode/pull/348)).
+- The generated tables grow by 9,880 bytes, all within their ceilings:
+  - 5,400 for the case table, which takes three levels instead of five;
+  - 128 for the blocks of case-less code points;
+  - 1,920 for the case records of the two-byte code points;
+  - 512 for the blocks of inert code points, a bit per block and form;
+  - 1,920 for the quick checks of the two-byte code points.
+
 ## [1.3.3](https://github.com/Rawframe-Project/maul-unicode/compare/v1.3.2...v1.3.3) (2026-11-29)
 
 ### Changed
