@@ -317,8 +317,9 @@ static void WriteRead(FILE* file, int level, int bits, const char* index)
 }
 
 // Writes src/generated/<fileName>.c defining muniLookup<symbol> and
-// muni<symbol>Hash. With ascii, an array of the 128 ASCII values, read
-// before the trie, comes first and counts toward the table's bytes.
+// muni<symbol>Hash. With ascii, an array of the values below U+0800,
+// ASCII and the two-byte sequences of UTF-8, read before the trie, comes
+// first and counts toward the table's bytes.
 static void WriteTableOf(const uint16_t* values, bool wide, bool ascii, int splits, uint64_t hash,
                          const char* fileName, const char* symbol, const char* description,
                          const char* inputs)
@@ -330,7 +331,7 @@ static void WriteTableOf(const uint16_t* values, bool wide, bool ascii, int spli
     {
         Fail("%s: an ASCII array is for 8-bit tables", symbol);
     }
-    size_t bytes = plan->bytes + (ascii ? 128 : 0);
+    size_t bytes = plan->bytes + (ascii ? 0x800 : 0);
     char name[256];
     snprintf(name, sizeof(name), "%s.c", fileName);
     FILE* file = CreateOutput(name);
@@ -347,8 +348,8 @@ static void WriteTableOf(const uint16_t* values, bool wide, bool ascii, int spli
     fprintf(file, "#include \"../tables.h\"\n\n");
     if (ascii)
     {
-        fprintf(file, "static const uint8_t s_ascii[128] = {");
-        for (uint32_t c = 0; c < 128; c++)
+        fprintf(file, "static const uint8_t s_low[0x800] = {");
+        for (uint32_t c = 0; c < 0x800; c++)
         {
             fprintf(file, "%s%u,", c % 16 == 0 ? "\n    " : " ", values[c]);
         }
@@ -367,7 +368,7 @@ static void WriteTableOf(const uint16_t* values, bool wide, bool ascii, int spli
     if (ascii)
     {
         fprintf(file,
-                "    if (codePoint < 0x80u)\n    {\n        return s_ascii[codePoint];\n    }\n");
+                "    if (codePoint < 0x800u)\n    {\n        return s_low[codePoint];\n    }\n");
     }
     fprintf(file, "    if (codePoint >= 0x%Xu)\n    {\n        return %u;\n    }\n",
             table.highStart, table.highValue);
@@ -393,7 +394,7 @@ static void WriteTableOf(const uint16_t* values, bool wide, bool ascii, int spli
     {
         printf(" %d", plan->blockBits[level]);
     }
-    printf(", high start U+%04X%s\n", table.highStart, ascii ? ", ASCII array" : "");
+    printf(", high start U+%04X%s\n", table.highStart, ascii ? ", array below U+0800" : "");
     FreePlan(&table.plan);
 }
 
