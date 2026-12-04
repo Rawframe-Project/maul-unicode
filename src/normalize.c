@@ -67,13 +67,12 @@ MUNI_NODISCARD static bool InertTwo(uint32_t codePoint, muniNormalForm form)
 }
 
 // Whether the three bytes at bytes, whose lead is E0 to EF, are an inert
-// code point in the form: 1 when they are, 0 when they are a well-formed
-// sequence that is not, and -1 to leave them to the decoder, when they
-// are ill-formed. The lead and second byte name a block of 64 code
-// points; in one of muniInertBlocks, as ideographs, Hangul syllables in
-// the composing forms and most other CJK text are, the code point is
-// inert without the table. Elsewhere it is computed from the bytes, so
-// it needs no decoding. Overlong sequences name the blocks below U+0800
+// code point in the form: 2 when they are by their block, 1 when they are
+// by the table, 0 when they are a well-formed sequence that is not, and
+// -1 to leave them to the decoder, when they are ill-formed. The lead and second byte name a block
+// of 64 code points; in one of muniInertBlocks, as ideographs, Hangul syllables in the composing
+// forms and most other CJK text are, the code point is inert without the table. Elsewhere it is
+// computed from the bytes, so it needs no decoding. Overlong sequences name the blocks below U+0800
 // and surrogates their own, which are clear and go to the decoder.
 static int InertThree(const uint8_t* bytes, muniNormalForm form)
 {
@@ -87,13 +86,36 @@ static int InertThree(const uint8_t* bytes, muniNormalForm form)
     {
         MUNI_ASSERT(codePoint >= 0x800 && (codePoint < 0xD800 || codePoint > 0xDFFF) &&
                     IsInert(codePoint, form));
-        return 1;
+        return 2;
     }
     if (codePoint < 0x800 || (codePoint >= 0xD800 && codePoint <= 0xDFFF))
     {
         return -1;
     }
     return IsInert(codePoint, form) ? 1 : 0;
+}
+
+// Where the last of the three-byte sequences starts that follow the one at
+// offset, one after another, each in a block whose bit is set in blocks,
+// the form's row of muniInertBlocks; offset when none does. A sequence
+// cut by the end of the text, or with a byte that is no continuation
+// byte, stops them; overlong and surrogate ones name clear blocks.
+static size_t InertBlockRun(const uint8_t* bytes, size_t length, size_t offset,
+                            const uint8_t* blocks)
+{
+    size_t next = offset + 3;
+    while (length - next >= 3 && (bytes[next] & 0xF0u) == 0xE0u &&
+           (bytes[next + 1] & 0xC0u) == 0x80u && (bytes[next + 2] & 0xC0u) == 0x80u)
+    {
+        unsigned block = (unsigned)(bytes[next] & 0x0Fu) << 6 | (bytes[next + 1] & 0x3Fu);
+        if (((blocks[block >> 3] >> (block & 7u)) & 1u) == 0)
+        {
+            break;
+        }
+        offset = next;
+        next += 3;
+    }
+    return offset;
 }
 
 // Where the run of ASCII bytes that starts at offset ends: a word of
@@ -155,8 +177,11 @@ static size_t LastInert(const uint8_t* bytes, size_t length, size_t offset, size
         }
         if (inert > 0)
         {
-            last = end;
-            end += 3;
+            // After one inert by its block, the three-byte sequences whose
+            // blocks are inert too, as a run of ideographs or Hangul is, in
+            // a loop of their own.
+            last = inert == 2 ? InertBlockRun(bytes, length, end, muniInertBlocks[form]) : end;
+            end = last + 3;
             continue;
         }
         uint32_t codePoint;
