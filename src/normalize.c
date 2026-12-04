@@ -137,7 +137,8 @@ static size_t LastInert(const uint8_t* bytes, size_t length, size_t offset, size
         uint8_t lead = bytes[end];
         if (lead >= 0xC2 && lead <= 0xDF && length - end >= 2 && (bytes[end + 1] & 0xC0u) == 0x80u)
         {
-            // Two bytes, most letters outside Latin and CJK, decoded here.
+            // Two bytes, as accented Latin, Greek, Cyrillic, Hebrew and
+            // Arabic are, decoded here.
             if (!InertTwo((uint32_t)(lead & 0x1Fu) << 6 | (bytes[end + 1] & 0x3Fu), form))
             {
                 break;
