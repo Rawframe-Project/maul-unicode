@@ -101,6 +101,7 @@ set(MUNI_NORMALIZATION_SOURCES
     src/generated/compatibility_data.c
     src/generated/decomposition_blocks.c
     src/generated/decomposition_data.c
+    src/generated/inert_blocks.c
     src/generated/quick_check.c)
 set(MUNI_CASE_SOURCES
     src/case.c
