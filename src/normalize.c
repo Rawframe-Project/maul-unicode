@@ -13,6 +13,8 @@
 #include "overlap.h"
 #include "tables.h"
 
+#include <string.h>
+
 MUNI_NODISCARD static bool IsForm(muniNormalForm form)
 {
     return form == muni_nfc || form == muni_nfd || form == muni_nfkc || form == muni_nfkd;
@@ -52,6 +54,28 @@ MUNI_NODISCARD static bool IsInert(uint32_t codePoint, muniNormalForm form)
     return codePoint < 0xA0 || (muniLookupQuickCheck(codePoint) & mask) == 0;
 }
 
+// Where the run of ASCII bytes that starts at offset ends: a word of
+// eight bytes at a time while no byte of it has its high bit set, then
+// byte by byte. Latin text is mostly such runs.
+static size_t AsciiEnd(const uint8_t* bytes, size_t length, size_t offset)
+{
+    uint64_t word;
+    while (length - offset >= sizeof(word))
+    {
+        memcpy(&word, bytes + offset, sizeof(word));
+        if ((word & 0x8080808080808080u) != 0)
+        {
+            break;
+        }
+        offset += sizeof(word);
+    }
+    while (offset < length && bytes[offset] < 0x80)
+    {
+        offset += 1;
+    }
+    return offset;
+}
+
 // Where the last code point starts of the run of inert code points that
 // starts at offset with one of size bytes. An ill-formed sequence ends
 // the run, since U+FFFD is written in its place.
@@ -64,8 +88,8 @@ static size_t LastInert(const uint8_t* bytes, size_t length, size_t offset, size
     {
         if (bytes[end] < 0x80)
         {
-            last = end;
-            end += 1;
+            end = AsciiEnd(bytes, length, end + 1);
+            last = end - 1;
             continue;
         }
         uint32_t codePoint;
