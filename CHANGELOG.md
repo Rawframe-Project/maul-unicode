@@ -7,7 +7,7 @@ minor and patch only: the API only grows, and a change of results moves
 `MUNI_RESULTS_VERSION` and is named here. Before 1.0.0, any release
 could change the API, the ABI and every data format.
 
-## [1.3.5](https://github.com/Rawframe-Project/maul-unicode/compare/v1.3.4...v1.3.5) (2026-12-04)
+## [1.3.5](https://github.com/Rawframe-Project/maul-unicode/compare/v1.3.4...v1.3.5) (2026-12-05)
 
 ### Changed
 
