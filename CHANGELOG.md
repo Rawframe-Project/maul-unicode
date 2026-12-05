@@ -7,6 +7,37 @@ minor and patch only: the API only grows, and a change of results moves
 `MUNI_RESULTS_VERSION` and is named here. Before 1.0.0, any release
 could change the API, the ABI and every data format.
 
+## [1.3.5](https://github.com/Rawframe-Project/maul-unicode/compare/v1.3.4...v1.3.5) (2026-12-05)
+
+### Changed
+
+Faster segmentation and normalization, with the same results: no
+function gives a different answer, and `MUNI_RESULTS_VERSION` stays
+where it was. The figures are the instructions per byte, counted with
+cachegrind against 1.3.4, on the three texts of the benchmark in
+`tools/oracle/bench/`.
+
+- Word, sentence and line boundaries read the classes of every code
+  point below U+0800 from an array, without the table's levels. On the
+  text with Russian, Greek, Arabic, Hebrew and Hindi, sentence boundaries
+  take 29% fewer instructions, word boundaries 19% and line breaks 12%
+  fewer. Word boundaries there match ICU4X, and sentences are below it.
+  Latin takes 1 to 5% fewer, and CJK is unchanged
+  ([#351](https://github.com/Rawframe-Project/maul-unicode/pull/351)).
+- Normalization:
+  - Chinese, Japanese and Korean text: NFC takes 19% fewer instructions,
+    now below ICU4C, and NFKC 13% fewer. Runs of ideographs and Hangul
+    are read in a loop of their own.
+  - Latin and the ru el ar he hi text: NFD takes 9% fewer. A
+    decomposition takes its two-byte parts, mostly the marks of accented
+    letters, from the flat array of quick checks. NFC and NFKC on the ru
+    el ar he hi text take 3 to 4% fewer.
+  ([#355](https://github.com/Rawframe-Project/maul-unicode/pull/355),
+  [#356](https://github.com/Rawframe-Project/maul-unicode/pull/356)).
+- The generated tables grow by 5,760 bytes, all within their ceilings:
+  1,920 each for the Word_Break, Sentence_Break and Line_Break values of
+  the two-byte code points.
+
 ## [1.3.4](https://github.com/Rawframe-Project/maul-unicode/compare/v1.3.3...v1.3.4) (2026-12-04)
 
 ### Fixed
