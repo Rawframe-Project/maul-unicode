@@ -4,7 +4,7 @@
 # ceiling, or a table no line names, fails.
 #
 # component: ceiling tables...
-property core: 42627 GeneralCategory CombiningClass BidiMirror Script DecompositionBlock DecompositionData
+property core: 44675 GeneralCategory CombiningClass BidiMirror Script DecompositionBlock DecompositionData
 line breaking: 28497 LineBreak EastAsianWidth
 word breaking: 20408 WordBreak
 sentence breaking: 20299 SentenceBreak
@@ -17,6 +17,6 @@ emoji, white space and digits: 2058 Emoji WhiteSpace DecimalZeros
 default ignorable: 357 DefaultIgnorable
 ideographic: 432 Ideographic
 bidi: 5200 BidiClass BidiBracket
-script extensions: 1633 ScriptExtensions
+script extensions: 3681 ScriptExtensions
 identifiers: 6215 Identifier
 emoji sequences: 2026 EmojiSequences
