@@ -7,6 +7,27 @@ minor and patch only: the API only grows, and a change of results moves
 `MUNI_RESULTS_VERSION` and is named here. Before 1.0.0, any release
 could change the API, the ABI and every data format.
 
+## [1.3.8](https://github.com/Rawframe-Project/maul-unicode/compare/v1.3.7...v1.3.8) (2026-12-05)
+
+### Changed
+
+Faster case conversion, with the same results: no function gives a
+different answer, and `MUNI_RESULTS_VERSION` stays where it was. The
+figures are the instructions per byte, counted with cachegrind against
+1.3.7, on the three texts of the benchmark in `tools/oracle/bench/`,
+built with GCC 14.
+
+- `muniConvertCase` has a loop of its own for each operation, which
+  keeps only that operation's branches. Lowercasing takes 14% fewer
+  instructions on Latin, 17% fewer on the text with Russian, Greek,
+  Arabic, Hebrew and Hindi, and 8% fewer on Chinese, Japanese and
+  Korean. Uppercasing takes 17% and 4% fewer, and the same on Chinese,
+  Japanese and Korean. Case folding takes 16%, 7% and 4% fewer. Built
+  with Clang 20, every one of these takes 7% to 19% fewer
+  ([#363](https://github.com/Rawframe-Project/maul-unicode/pull/363)).
+- The case code grows: by 6.8 KB of machine code with GCC, 3.1 KB with
+  Clang and 4,174 bytes in WebAssembly. The tables do not change.
+
 ## [1.3.7](https://github.com/Rawframe-Project/maul-unicode/compare/v1.3.6...v1.3.7) (2026-12-05)
 
 ### Changed
