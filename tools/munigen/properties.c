@@ -500,13 +500,13 @@ void WriteProperties(void)
         scriptList[i] = scriptNames[i];
     }
     LoadEnumerated("Scripts.txt", "sc", nullptr, scriptList, scriptCount, values);
-    WriteTable(values, "script", "Script", "Script", "Scripts.txt");
+    WriteAsciiTable(values, "script", "Script", "Script", "Scripts.txt");
     WriteScriptTags(scriptNames, scriptCount);
     WriteIdentifier(values);
     static ScriptSets scriptSets;
     LoadScriptExtensions(values, scriptList, scriptCount, &scriptSets);
-    WriteTable(values, "script_extensions", "ScriptExtensions", "Script_Extensions sets",
-               "ScriptExtensions.txt");
+    WriteAsciiTable(values, "script_extensions", "ScriptExtensions", "Script_Extensions sets",
+                    "ScriptExtensions.txt");
     WriteScriptSets(&scriptSets);
     static int32_t deltas[MAX_DELTAS];
     int deltaCount = LoadMirroring(values, deltas);
