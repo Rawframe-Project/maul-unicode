@@ -250,14 +250,15 @@ jobs:
         #
         # A dispatch's fuzz-seconds must leave time for the minimize and
         # save, or the timeout kills the job and the corpus is lost: the
-        # eleven targets run in three waves of four, and the night's 50
+        # twelve targets run in three waves of four, and the night's 50
         # minutes less about 10 for the build, the merge and the save leave
         # 40, so at most 800 seconds a wave. libFuzzer reads a negative
         # time as no limit.
         #
         # An input that runs past 30 seconds is a finding (-timeout). The
-        # longest texts, fuzz_bidi_long's 128 KiB, take a few seconds at
-        # most, so only work that grows faster than the text gets there.
+        # longest texts, the 128 KiB of fuzz_bidi_long and fuzz_long,
+        # take a few seconds at most, so only work that grows faster than
+        # the text gets there.
         run: |
           # At most three digits first: a longer number overflows test.
           if ! [[ "$FUZZ_SECONDS" =~ ^[0-9]{1,3}$ ]] || [ "$FUZZ_SECONDS" -lt 1 ] ||
