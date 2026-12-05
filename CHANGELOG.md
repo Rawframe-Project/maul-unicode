@@ -9,10 +9,22 @@ could change the API, the ABI and every data format.
 
 ## [1.3.6](https://github.com/Rawframe-Project/maul-unicode/compare/v1.3.5...v1.3.6) (2026-12-05)
 
-
 ### Changed
 
-* **tables:** read scripts below U+0800 from a flat array ([#359](https://github.com/Rawframe-Project/maul-unicode/issues/359)) ([e95edb1](https://github.com/Rawframe-Project/maul-unicode/commit/e95edb1d8a0c34ba5ddf8f881bb9eb0e0475cc0f))
+Faster script runs, with the same results: no function gives a
+different answer, and `MUNI_RESULTS_VERSION` stays where it was. The
+figures are the instructions per byte, counted with cachegrind against
+1.3.5, on the three texts of the benchmark in `tools/oracle/bench/`.
+
+- Script runs read the Script and Script_Extensions of every code point
+  below U+0800 from an array, without the tables' levels. They take 24%
+  fewer instructions on Latin text and 27% fewer on the text with
+  Russian, Greek, Arabic, Hebrew and Hindi, now below ICU4C there. On
+  Chinese, Japanese and Korean text they take 2% more, for the extra
+  test
+  ([#359](https://github.com/Rawframe-Project/maul-unicode/pull/359)).
+- The generated tables grow by 4,096 bytes, all within their ceilings:
+  2,048 each for the Script and Script_Extensions values below U+0800.
 
 ## [1.3.5](https://github.com/Rawframe-Project/maul-unicode/compare/v1.3.4...v1.3.5) (2026-12-05)
 
