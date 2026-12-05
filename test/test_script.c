@@ -6,8 +6,11 @@
 
 #include "test_harness.h"
 
+#include "maul-unicode/properties.h"
 #include "maul-unicode/script.h"
 
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define LATN MUNI_MAKE_SCRIPT('L', 'a', 't', 'n')
@@ -268,6 +271,58 @@ static void TestUninitializedIterators(void)
           "a copy of an iterator steps on");
 }
 
+// Every code point from U+0800 to U+FFFF, twice in a row, from its own
+// heap allocation: script runs read the script of a whole block of one
+// script from a table of blocks, and in every build that keeps
+// assertions an assertion holds each value read there to the Script and
+// Script_Extensions tables. Through the public API, a code point with one
+// script that is neither Common nor Inherited, and no extensions, makes
+// one run of that script.
+static void TestEveryThreeByteCodePoint(void)
+{
+    bool all = true;
+    for (uint32_t c = 0x800; c < 0x10000 && all; c++)
+    {
+        if (c >= 0xD800 && c <= 0xDFFF)
+        {
+            continue;
+        }
+        char* text = malloc(6);
+        if (text == nullptr)
+        {
+            all = false;
+            break;
+        }
+        for (int copy = 0; copy < 2; copy++)
+        {
+            text[3 * copy] = (char)(0xE0 | c >> 12);
+            text[3 * copy + 1] = (char)(0x80 | (c >> 6 & 0x3F));
+            text[3 * copy + 2] = (char)(0x80 | (c & 0x3F));
+        }
+        muniScriptRun runs[4];
+        size_t found = 0;
+        all = muniFindScriptRuns(text, 6, runs, 4, &found) == muni_success && found >= 1 &&
+              runs[found - 1].end == 6;
+        muniScript script = muniGetScript(c);
+        muniScript extensions[MUNI_MAX_SCRIPT_EXTENSIONS];
+        size_t count = 0;
+        bool plain = muniGetScriptExtensions(c, extensions, MUNI_MAX_SCRIPT_EXTENSIONS, &count) ==
+                         muni_success &&
+                     count == 1 && extensions[0] == script && script != MUNI_SCRIPT_COMMON &&
+                     script != MUNI_SCRIPT_INHERITED;
+        if (all && plain)
+        {
+            all = found == 1 && runs[0].script == script;
+        }
+        if (!all)
+        {
+            printf("U+%04X twice in a row\n", (unsigned)c);
+        }
+        free(text);
+    }
+    CHECK(all, "every three-byte code point makes the runs of its script");
+}
+
 int main(void)
 {
     TestRuns();
@@ -277,5 +332,6 @@ int main(void)
     TestScriptExtensionsList();
     TestCapacityAndArguments();
     TestUninitializedIterators();
+    TestEveryThreeByteCodePoint();
     return s_failures == 0 ? 0 : 1;
 }

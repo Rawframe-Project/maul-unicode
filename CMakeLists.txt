@@ -74,6 +74,7 @@ set(MUNI_SOURCES
     src/generated/identifier.c
     src/generated/line_break.c
     src/generated/script.c
+    src/generated/script_blocks.c
     src/generated/script_extensions.c
     src/generated/script_sets.c
     src/generated/script_tags.c
