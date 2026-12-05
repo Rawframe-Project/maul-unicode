@@ -200,7 +200,17 @@ MUNI_NODISCARD static bool Step(ScriptState* state, uint32_t codePoint, muniScri
     uint8_t script = 0;
     uint8_t set = 0;
     bool neutral = true;
-    if (codePoint >= 0x80 || letter)
+    uint8_t block = codePoint - 0x800u < 0xF800u ? muniScriptBlocks[codePoint >> 6] : 0;
+    if (block != 0)
+    {
+        // A whole block of one script, without extensions, as ideographs
+        // and Hangul syllables are: no table lookup.
+        script = (uint8_t)(block - 1);
+        neutral = false;
+        MUNI_ASSERT(script == muniLookupScript(codePoint) &&
+                    muniLookupScriptExtensions(codePoint) == 0 && !IsNeutral(script));
+    }
+    else if (codePoint >= 0x80 || letter)
     {
         script = muniLookupScript(codePoint);
         set = codePoint < 0x80 ? 0 : muniLookupScriptExtensions(codePoint);

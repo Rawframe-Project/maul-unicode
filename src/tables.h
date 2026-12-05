@@ -106,6 +106,11 @@ extern const uint16_t muniScriptTagCount;
 // indexes muniScriptSetMembers[muniScriptSetStarts[i]] up to
 // muniScriptSetStarts[i + 1].
 uint8_t muniLookupScriptExtensions(uint32_t codePoint);
+// For each block of 64 code points below U+10000, by codePoint >> 6, the
+// script index plus one of all its code points when none has
+// Script_Extensions and the script is neither Common nor Inherited; 0
+// for any other block.
+extern const uint8_t muniScriptBlocks[1024];
 extern const uint64_t muniScriptExtensionsHash;
 extern const uint16_t muniScriptSetStarts[];
 extern const uint8_t muniScriptSetMembers[];
