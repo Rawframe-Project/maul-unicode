@@ -7,6 +7,15 @@ minor and patch only: the API only grows, and a change of results moves
 `MUNI_RESULTS_VERSION` and is named here. Before 1.0.0, any release
 could change the API, the ABI and every data format.
 
+## [1.3.5](https://github.com/Rawframe-Project/maul-unicode/compare/v1.3.4...v1.3.5) (2026-12-05)
+
+
+### Changed
+
+* **normalize:** read runs of inert three-byte blocks in their own loop ([#356](https://github.com/Rawframe-Project/maul-unicode/issues/356)) ([1a7667b](https://github.com/Rawframe-Project/maul-unicode/commit/1a7667b89d0bc13f2b5e9250551f43dfca7fc0ba))
+* **normalize:** read two-byte decomposition leaves from the flat array ([#355](https://github.com/Rawframe-Project/maul-unicode/issues/355)) ([f2fd1d5](https://github.com/Rawframe-Project/maul-unicode/commit/f2fd1d5cc25b492e1ffb8658f45b0af5aa42a127))
+* **tables:** read segmentation classes below U+0800 from a flat array ([#351](https://github.com/Rawframe-Project/maul-unicode/issues/351)) ([dfef489](https://github.com/Rawframe-Project/maul-unicode/commit/dfef48912fb9de470ea909863d4aaffe45ba1c20))
+
 ## [1.3.4](https://github.com/Rawframe-Project/maul-unicode/compare/v1.3.3...v1.3.4) (2026-12-04)
 
 ### Fixed
