@@ -427,7 +427,7 @@ static void PutFold(Converter* converter, uint32_t codePoint, const uint8_t* rec
 }
 
 // Moves the Final_Sigma context past a code point with the case flags.
-static void TrackCased(Converter* converter, uint8_t flags)
+static MUNI_ALWAYS_INLINE void TrackCased(Converter* converter, uint8_t flags)
 {
     if ((flags & muni_caseFlagCased) != 0)
     {
@@ -458,7 +458,7 @@ static void Track(Converter* converter, uint32_t codePoint, uint8_t flags)
 
 // Whether a mapping of kind leaves a code point as it is, by its case
 // record: one bit, which the generator sets from the mapping.
-MUNI_NODISCARD static bool Unchanged(const uint8_t* record, int kind)
+MUNI_NODISCARD static MUNI_ALWAYS_INLINE bool Unchanged(const uint8_t* record, int kind)
 {
     bool unchanged = (record[4] & (muni_caseFlagChanges << kind)) == 0;
     MUNI_ASSERT(unchanged ==
@@ -468,7 +468,7 @@ MUNI_NODISCARD static bool Unchanged(const uint8_t* record, int kind)
 
 // The case flags of an ASCII byte, Cased and Case_Ignorable, without the
 // table: the letters are cased, and five marks are case-ignorable.
-static uint8_t AsciiFlags(uint8_t byte)
+static MUNI_ALWAYS_INLINE uint8_t AsciiFlags(uint8_t byte)
 {
     uint8_t flags = (unsigned)((byte | 0x20) - 'a') < 26 ? muni_caseFlagCased
                     : byte == '\'' || byte == '.' || byte == ':' || byte == '^' || byte == '`'
@@ -481,7 +481,7 @@ static uint8_t AsciiFlags(uint8_t byte)
 // The mapping of kind of an ASCII byte, without the table: uppercasing
 // changes a to z, the others A to Z, each to the other case of the
 // letter.
-static uint8_t AsciiMapping(uint8_t byte, int kind)
+static MUNI_ALWAYS_INLINE uint8_t AsciiMapping(uint8_t byte, int kind)
 {
     char first = kind == muni_caseKindUpper ? 'a' : 'A';
     uint8_t mapped = (unsigned)(byte - first) < 26 ? (uint8_t)(byte ^ 0x20) : byte;
@@ -494,7 +494,7 @@ static uint8_t AsciiMapping(uint8_t byte, int kind)
 // muniCaselessBlocks. Its lead and second byte name the block: an
 // overlong sequence names one below U+0800 and a surrogate one of
 // surrogates, which are clear, so the bit checks them too.
-MUNI_NODISCARD static bool Caseless(const uint8_t* bytes)
+MUNI_NODISCARD static MUNI_ALWAYS_INLINE bool Caseless(const uint8_t* bytes)
 {
     unsigned block = (unsigned)(bytes[0] & 0x0Fu) << 6 | (bytes[1] & 0x3Fu);
     bool caseless = (bytes[1] & 0xC0u) == 0x80u && (bytes[2] & 0xC0u) == 0x80u &&
@@ -513,9 +513,11 @@ MUNI_NODISCARD static bool Caseless(const uint8_t* bytes)
 
 // Converts the code point at offset, whose encoding ends at next, with
 // its case record; returns where the next code point to convert starts,
-// past the marks Greek uppercasing takes with a letter.
-static size_t ConvertOne(Converter* converter, uint32_t codePoint, const uint8_t* record,
-                         size_t next, size_t end, muniCaseOperation operation, bool* titleDone)
+// past the marks Greek uppercasing takes with a letter. It is inlined
+// into each operation's loop, which keeps only that operation's branch.
+static MUNI_ALWAYS_INLINE size_t ConvertOne(Converter* converter, uint32_t codePoint,
+                                            const uint8_t* record, size_t next, size_t end,
+                                            muniCaseOperation operation, bool* titleDone)
 {
     uint32_t greek = converter->greek && operation == muni_caseUpper ? GreekLetter(codePoint) : 0;
     if (greek != 0)
@@ -551,8 +553,8 @@ static size_t ConvertOne(Converter* converter, uint32_t codePoint, const uint8_t
 // an operation that copies runs: ASCII, and a caseless three-byte
 // sequence. Returns the bytes it took, or 0 to leave the code point to
 // the table. tracks says whether the Final_Sigma context moves.
-static size_t ConvertWithoutTable(Converter* converter, size_t offset, size_t end, int kind,
-                                  bool tracks, size_t* run)
+static MUNI_ALWAYS_INLINE size_t ConvertWithoutTable(Converter* converter, size_t offset,
+                                                     size_t end, int kind, bool tracks, size_t* run)
 {
     uint8_t byte = converter->text[offset];
     if (byte < 0x80)
@@ -592,9 +594,12 @@ static size_t ConvertWithoutTable(Converter* converter, size_t offset, size_t en
 // as it is where no rule of the language reads them: Greek uppercasing
 // reads every Greek letter, and the Turkic and Lithuanian rules track the
 // marks. An ill-formed sequence takes no run, since U+FFFD is written in
-// its place.
-static size_t Convert(Converter* converter, size_t start, size_t end, muniCaseOperation operation,
-                      bool strict, muniResult* statusOut)
+// its place. Each operation gets a loop of its own (ConvertLower and the
+// others below), built from this one with the operation constant, so that
+// what one operation's loop does cannot change how another's is built.
+static MUNI_ALWAYS_INLINE size_t ConvertAs(Converter* converter, size_t start, size_t end,
+                                           muniCaseOperation operation, bool strict,
+                                           muniResult* statusOut)
 {
     bool titleDone = false;
     bool copies = !converter->turkic && !converter->lithuanian &&
@@ -644,6 +649,30 @@ static size_t Convert(Converter* converter, size_t start, size_t end, muniCaseOp
     return end;
 }
 
+static size_t ConvertLower(Converter* converter, size_t start, size_t end, bool strict,
+                           muniResult* statusOut)
+{
+    return ConvertAs(converter, start, end, muni_caseLower, strict, statusOut);
+}
+
+static size_t ConvertUpper(Converter* converter, size_t start, size_t end, bool strict,
+                           muniResult* statusOut)
+{
+    return ConvertAs(converter, start, end, muni_caseUpper, strict, statusOut);
+}
+
+static size_t ConvertTitle(Converter* converter, size_t start, size_t end, bool strict,
+                           muniResult* statusOut)
+{
+    return ConvertAs(converter, start, end, muni_caseTitle, strict, statusOut);
+}
+
+static size_t ConvertFold(Converter* converter, size_t start, size_t end, bool strict,
+                          muniResult* statusOut)
+{
+    return ConvertAs(converter, start, end, muni_caseFold, strict, statusOut);
+}
+
 muniTextResult muniConvertCase(const char* text, size_t length, muniCaseOperation operation,
                                muniCaseLanguage language, muniConvertMode mode, char* textOut,
                                size_t capacity, size_t* neededOut)
@@ -666,9 +695,17 @@ muniTextResult muniConvertCase(const char* text, size_t length, muniCaseOperatio
     bool strict = mode == muni_convertStrict;
     muniResult status = muni_success;
     size_t stop = length;
-    if (operation != muni_caseTitle)
+    if (operation == muni_caseLower)
     {
-        stop = Convert(&converter, 0, length, operation, strict, &status);
+        stop = ConvertLower(&converter, 0, length, strict, &status);
+    }
+    else if (operation == muni_caseUpper)
+    {
+        stop = ConvertUpper(&converter, 0, length, strict, &status);
+    }
+    else if (operation == muni_caseFold)
+    {
+        stop = ConvertFold(&converter, 0, length, strict, &status);
     }
     else
     {
@@ -680,7 +717,7 @@ muniTextResult muniConvertCase(const char* text, size_t length, muniCaseOperatio
         while (started && status == muni_success &&
                muniSegmentIterator_NextBreak(&words, &end) == muni_success)
         {
-            stop = Convert(&converter, start, end, operation, strict, &status);
+            stop = ConvertTitle(&converter, start, end, strict, &status);
             start = end;
         }
     }
