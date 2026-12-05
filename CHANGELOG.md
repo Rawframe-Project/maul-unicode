@@ -9,10 +9,22 @@ could change the API, the ABI and every data format.
 
 ## [1.3.7](https://github.com/Rawframe-Project/maul-unicode/compare/v1.3.6...v1.3.7) (2026-12-05)
 
-
 ### Changed
 
-* **script:** read the script of a whole block from a table of blocks ([#361](https://github.com/Rawframe-Project/maul-unicode/issues/361)) ([3f9c885](https://github.com/Rawframe-Project/maul-unicode/commit/3f9c8852f1358d30142d32fc6af19abbf00794c5))
+Faster script runs, with the same results: no function gives a
+different answer, and `MUNI_RESULTS_VERSION` stays where it was. The
+figures are the instructions per byte, counted with cachegrind against
+1.3.6, on the three texts of the benchmark in `tools/oracle/bench/`.
+
+- Script runs read the script of a whole block of 64 code points from a
+  table of blocks when every code point in it has that one script and no
+  Script_Extensions, as ideographs and Hangul syllables do. They take
+  30% fewer instructions on Chinese, Japanese and Korean text, now below
+  ICU4C there, 10% fewer on the text with Russian, Greek, Arabic, Hebrew
+  and Hindi, and 2% fewer on Latin
+  ([#361](https://github.com/Rawframe-Project/maul-unicode/pull/361)).
+- The generated tables grow by 1,024 bytes, within their ceilings: one
+  byte per block below U+10000.
 
 ## [1.3.6](https://github.com/Rawframe-Project/maul-unicode/compare/v1.3.5...v1.3.6) (2026-12-05)
 
