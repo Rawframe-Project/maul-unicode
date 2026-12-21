@@ -310,6 +310,27 @@ static void TestConformance(void)
     RunAnywhere();
 }
 
+// Sentence and line breaks past the caller's array are only counted, and
+// the first ones are written.
+static void TestShortArrays(void)
+{
+    static const char text[] = "Go on. Now stop. Then rest.";
+    const size_t length = sizeof(text) - 1;
+    size_t offsets[3] = {7, 7, 99};
+    size_t count = 0;
+    CHECK(muniFindSentenceBreaks(text, length, offsets, 2, &count) == muni_errorCapacity &&
+              count == 3 && offsets[0] == 7 && offsets[1] == 17 && offsets[2] == 99,
+          "a short array takes the first sentences and counts the rest");
+    bool mandatory[3] = {true, true, true};
+    CHECK(muniFindLineBreaks(text, length, offsets, mandatory, 2, &count) == muni_errorCapacity &&
+              count == 6 && offsets[0] == 3 && offsets[1] == 7 && offsets[2] == 99 &&
+              !mandatory[0] && !mandatory[1] && mandatory[2],
+          "a short array takes the first line breaks and counts the rest");
+    CHECK(muniFindLineBreaks(text, length, nullptr, nullptr, 0, &count) == muni_errorCapacity &&
+              count == 6,
+          "line breaks counted with no array");
+}
+
 static void TestGraphemeEdges(void)
 {
     size_t offsets[4];
@@ -2595,6 +2616,7 @@ int main(void)
 {
     TestConformance();
     TestGraphemeEdges();
+    TestShortArrays();
     TestWordAndSentence();
     TestSentenceSkip();
     TestLineBreaks();

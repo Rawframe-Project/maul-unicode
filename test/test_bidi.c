@@ -1011,6 +1011,50 @@ static void TestBaseDirection(void)
           "base direction: no offsetOut");
 }
 
+// A CR LF ends a paragraph that holds right-to-left text or an embedding
+// as it ends a plain one: both bytes belong to the paragraph and take its
+// level (rule X8), and the next paragraph starts after them. A CR alone
+// ends it too.
+static void TestCrLfAfterRightToLeft(void)
+{
+    static const struct
+    {
+        const char* text;
+        size_t length;
+        muniBidiDirection direction;
+        size_t paragraph;
+        uint8_t level;
+        uint8_t levels[6];
+        const char* what;
+    } s_cases[] = {
+        {"\xD7\x90\r\n\xD7\x91", 6, muni_bidiAuto, 4, 1, {1, 1, 1, 1}, "a Hebrew letter"},
+        {"a\xD7\x90\r\nb", 6, muni_bidiAuto, 5, 0, {0, 1, 1, 0, 0}, "Latin, then Hebrew"},
+        {"a\r\nb", 4, muni_bidiRightToLeft, 3, 1, {2, 1, 1}, "Latin, right to left"},
+        {"\xE2\x80\xAB"
+         "a\r\nb",
+         7,
+         muni_bidiLeftToRight,
+         6,
+         0,
+         {0, 0, 0, 2, 0, 0},
+         "an open embedding"},
+        {"\xD7\x90\r\xD7\x91", 5, muni_bidiAuto, 3, 1, {1, 1, 1}, "a CR alone"},
+        {"\xD7\x90\r", 3, muni_bidiAuto, 3, 1, {1, 1, 1}, "a CR at the end"},
+    };
+    for (size_t i = 0; i < sizeof(s_cases) / sizeof(s_cases[0]); i++)
+    {
+        uint8_t levels[8];
+        uint8_t workspace[8];
+        size_t paragraph = 0;
+        uint8_t level = 9;
+        CHECK(muniResolveBidi(s_cases[i].text, s_cases[i].length, s_cases[i].direction, levels,
+                              workspace, &paragraph, &level) == muni_success &&
+                  paragraph == s_cases[i].paragraph && level == s_cases[i].level &&
+                  memcmp(levels, s_cases[i].levels, paragraph) == 0,
+              s_cases[i].what);
+    }
+}
+
 int main(void)
 {
     TestEveryCodePointLeftToRight();
@@ -1020,6 +1064,7 @@ int main(void)
     TestClassFile();
     TestParagraphsAndLines();
     TestLeftToRightParagraphs();
+    TestCrLfAfterRightToLeft();
     TestIsolateDepth();
     TestLongIsolateRun();
     TestMaps();

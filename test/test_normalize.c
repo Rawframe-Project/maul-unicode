@@ -227,6 +227,20 @@ static void TestLimitsAndErrors(void)
                   muni_errorInvalid &&
               memcmp(output, "xxxx", 4) == 0,
           "no needed size out");
+    // An empty text may be NULL, and is normalized in every form.
+    bool empty = true;
+    for (muniNormalForm form = muni_nfc; form <= muni_nfkd; form++)
+    {
+        needed = 9;
+        muniQuickCheck answer = muni_quickCheckNo;
+        empty = empty &&
+                muniNormalize(nullptr, 0, form, muni_convertStrict, nullptr, 0, &needed).status ==
+                    muni_success &&
+                needed == 0 &&
+                muniCheckNormalization(nullptr, 0, form, &answer).status == muni_success &&
+                answer == muni_quickCheckYes;
+    }
+    CHECK(empty, "an empty text is normalized in every form");
     uint32_t first = 0;
     uint32_t second = 0;
     size_t count = 9;

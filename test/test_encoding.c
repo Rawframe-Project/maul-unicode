@@ -242,6 +242,24 @@ static void TestConversionArguments(void)
 
 // muniDecodeUtf8 refuses no text, a length of 0 and a NULL output, and
 // leaves both outputs as they were.
+// An empty input may be NULL, and so may its output.
+static void TestConversionsOfNothing(void)
+{
+    size_t needed[4] = {9, 9, 9, 9};
+    CHECK(
+        muniConvertUtf8ToUtf16(nullptr, 0, muni_convertStrict, nullptr, 0, &needed[0]).status ==
+                muni_success &&
+            muniConvertUtf16ToUtf8(nullptr, 0, muni_convertStrict, nullptr, 0, &needed[1]).status ==
+                muni_success &&
+            muniConvertUtf8ToUtf32(nullptr, 0, muni_convertStrict, nullptr, 0, &needed[2]).status ==
+                muni_success &&
+            muniConvertUtf32ToUtf8(nullptr, 0, muni_convertStrict, nullptr, 0, &needed[3]).status ==
+                muni_success,
+        "every conversion takes an empty input");
+    CHECK(needed[0] == 0 && needed[1] == 0 && needed[2] == 0 && needed[3] == 0,
+          "and needs no output for it");
+}
+
 static void TestDecodeArguments(void)
 {
     uint32_t codePoint = 7;
@@ -349,6 +367,24 @@ static void TestUtf32Values(void)
     CHECK(result.status == muni_errorInvalid, "no output buffer with a capacity");
     result = muniConvertUtf32ToUtf8(values + 3, 1, muni_convertStrict, nullptr, 0, &needed);
     CHECK(result.status == muni_errorCapacity && needed == 1, "measuring");
+    // The values around the surrogates and past the last code point.
+    static const struct
+    {
+        uint32_t value;
+        bool scalar;
+    } s_edges[] = {{0xD7FF, true},     {0xD800, false},    {0xDBFF, false},  {0xDC00, false},
+                   {0xDFFF, false},    {0xE000, true},     {0x10FFFF, true}, {0x110000, false},
+                   {INT32_MAX, false}, {UINT32_MAX, false}};
+    bool right = true;
+    for (size_t i = 0; i < sizeof(s_edges) / sizeof(s_edges[0]); i++)
+    {
+        result =
+            muniConvertUtf32ToUtf8(&s_edges[i].value, 1, muni_convertStrict, bytes, 16, &needed);
+        right = right &&
+                result.status == (s_edges[i].scalar ? muni_success : muni_errorUtf32Value) &&
+                (needed != 0) == s_edges[i].scalar;
+    }
+    CHECK(right, "every surrogate and every value past U+10FFFF is refused");
 }
 
 static void TestCapacityReportsTheTotal(void)
@@ -1020,6 +1056,7 @@ int main(void)
     TestMaximalSubpartsMatchTheReference();
     TestErrorKinds();
     TestConversionArguments();
+    TestConversionsOfNothing();
     TestDecodeArguments();
     TestDecodeUtf16Arguments();
     TestReplacementFollowsTheStandard();
