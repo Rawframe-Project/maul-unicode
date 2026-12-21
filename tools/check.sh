@@ -2,15 +2,17 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Sirac Ozmen
 #
-# The checks, in three tiers. Each tier includes the one before it.
+# The checks, in four tiers. Each tier includes the one before it.
 #
-#   tools/check.sh changed   the files changed against origin/main: the
-#                            source rules, formatting, the documentation
-#                            checks, clang-tidy in Release and in Debug on
-#                            the changed sources, the linux-clang-20-asan
-#                            preset (assertions on), and the test labels the
-#                            changes reach. Under two minutes; run it before
-#                            every push.
+#   tools/check.sh quick     the source rules, the documentation checks, the
+#                            results history, and the format of the files
+#                            changed against origin/main. It builds nothing
+#                            and takes seconds; tools/hooks/pre-push runs it
+#                            before every push.
+#   tools/check.sh changed   also clang-tidy in Release and in Debug on the
+#                            changed sources, the linux-clang-20-asan preset
+#                            (assertions on), and the test labels the
+#                            changes reach. Under two minutes.
 #   tools/check.sh pr        what the pull request check runs on this
 #                            machine: every check, the generated tables, the
 #                            table budget, clang-tidy on a Release and a
@@ -33,9 +35,9 @@ set -euo pipefail
 
 tier=${1:-changed}
 case "$tier" in
-changed | pr | full) ;;
+quick | changed | pr | full) ;;
 *)
-    echo "usage: tools/check.sh [changed|pr|full]" >&2
+    echo "usage: tools/check.sh [quick|changed|pr|full]" >&2
     exit 2
     ;;
 esac
@@ -139,7 +141,7 @@ tidy() { # files
     done
 }
 
-if [ "$tier" = changed ]; then
+if [ "$tier" = quick ] || [ "$tier" = changed ]; then
     base=$(git merge-base HEAD origin/main 2>/dev/null || echo HEAD)
     mapfile -t changed < <({
         git diff --name-only "$base"
@@ -159,6 +161,7 @@ if [ "$tier" = changed ]; then
         step "clang-format on ${#present[@]} changed files"
         clang-format --dry-run -Werror "${present[@]}"
     fi
+    [ "$tier" = changed ] || exit 0
     # The sources pr checks: src/*.c, not the files below src/ (src/generated).
     # A changed header is checked through every source, as pr checks it.
     sources=()
