@@ -240,8 +240,6 @@ static void TestConversionArguments(void)
           "UTF-8 to UTF-32: no output with a capacity");
 }
 
-// muniDecodeUtf8 refuses no text, a length of 0 and a NULL output, and
-// leaves both outputs as they were.
 // An empty input may be NULL, and so may its output.
 static void TestConversionsOfNothing(void)
 {
@@ -260,6 +258,8 @@ static void TestConversionsOfNothing(void)
           "and needs no output for it");
 }
 
+// muniDecodeUtf8 refuses no text, a length of 0 and a NULL output, and
+// leaves both outputs as they were.
 static void TestDecodeArguments(void)
 {
     uint32_t codePoint = 7;
