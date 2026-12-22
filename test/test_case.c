@@ -719,6 +719,78 @@ static void TestSimpleAgainstTheUcd(void)
     CHECK(read && failures == 0, "Cased");
 }
 
+// Converts before, codePoint and after as one text; returns the size of
+// the output, or 0 on a failure.
+static size_t ConvertAround(const char* before, uint32_t codePoint, const char* after,
+                            muniCaseOperation operation, muniCaseLanguage language, char* output,
+                            size_t capacity)
+{
+    char text[12];
+    size_t length = strlen(before);
+    memcpy(text, before, length);
+    size_t size = 0;
+    if (muniEncodeUtf8(codePoint, text + length, 4, &size) != muni_success)
+    {
+        return 0;
+    }
+    length += size;
+    memcpy(text + length, after, strlen(after));
+    length += strlen(after);
+    size_t needed = 0;
+    return muniConvertCase(text, length, operation, language, muni_convertStrict, output, capacity,
+                           &needed)
+                       .status == muni_success
+               ? needed
+               : 0;
+}
+
+// Case_Ignorable and Soft_Dotted have no query of their own, so each is
+// read off the rule that asks for it. In "a", a code point and a capital
+// sigma, the sigma is final when the code point is case-ignorable, since
+// the "a" then counts, or when it is cased itself. Lithuanian
+// uppercasing drops a dot above after a soft-dotted code point.
+static void TestContextPropertiesAgainstTheUcd(void)
+{
+    memset(s_listed, 0, sizeof(s_listed));
+    bool read = UcdFillBinary("DerivedCoreProperties.txt", "Case_Ignorable", s_listed);
+    int failures = 0;
+    char output[64];
+    for (uint32_t c = 0; c < UCD_CODE_POINTS; c++)
+    {
+        if (c >= 0xD800 && c < 0xE000)
+        {
+            continue;
+        }
+        size_t size = ConvertAround("a", c, "\xCE\xA3", muni_caseLower, muni_caseDefault, output,
+                                    sizeof(output));
+        const char* sigma = s_listed[c] != 0 || muniIsCased(c) ? "\xCF\x82" : "\xCF\x83";
+        if ((size < 4 || memcmp(output + size - 2, sigma, 2) != 0) && failures++ < 5)
+        {
+            printf("Case_Ignorable of U+%04X differs\n", (unsigned)c);
+        }
+    }
+    CHECK(read && failures == 0, "Case_Ignorable");
+    memset(s_listed, 0, sizeof(s_listed));
+    read = UcdFillBinary("PropList.txt", "Soft_Dotted", s_listed);
+    failures = 0;
+    for (uint32_t c = 0; c < UCD_CODE_POINTS; c++)
+    {
+        if (c >= 0xD800 && c < 0xE000)
+        {
+            continue;
+        }
+        size_t alone =
+            ConvertAround("", c, "", muni_caseUpper, muni_caseLithuanian, output, sizeof(output));
+        size_t dotted = ConvertAround("", c, "\xCC\x87", muni_caseUpper, muni_caseLithuanian,
+                                      output, sizeof(output));
+        if ((alone == 0 || dotted != alone + (s_listed[c] != 0 ? 0 : 2)) && failures++ < 5)
+        {
+            printf("Soft_Dotted of U+%04X differs\n", (unsigned)c);
+        }
+    }
+    CHECK(read && failures == 0, "Soft_Dotted");
+}
+
 // A full mapping of one code point: from SpecialCasing.txt, with the
 // languages and contexts it needs, or CaseFolding.txt's F and T lines.
 typedef struct FullMapping
@@ -1430,6 +1502,30 @@ static void TestNegativeKinds(void)
     CHECK(refused, "a negative operation, language or mode refused");
 }
 
+// An empty text may be NULL, and so may its output: every operation in
+// every language maps it to nothing.
+static void TestEmptyText(void)
+{
+    bool empty = true;
+    for (muniCaseOperation operation = muni_caseLower; operation <= muni_caseFold; operation++)
+    {
+        for (muniCaseLanguage language = muni_caseDefault; language <= muni_caseArmenian;
+             language++)
+        {
+            size_t needed = 9;
+            muniTextResult result = muniConvertCase(nullptr, 0, operation, language,
+                                                    muni_convertStrict, nullptr, 0, &needed);
+            empty = empty && result.status == muni_success && result.offset == 0 && needed == 0;
+        }
+    }
+    CHECK(empty, "every operation maps an empty text to nothing");
+    size_t needed = 9;
+    muniTextResult result =
+        muniGetNfkcCasefold(nullptr, 0, muni_convertStrict, nullptr, 0, &needed);
+    CHECK(result.status == muni_success && result.offset == 0 && needed == 0,
+          "and so does NFKC_Casefold");
+}
+
 int main(void)
 {
     TestSimple();
@@ -1444,11 +1540,13 @@ int main(void)
     TestArmenian();
     TestErrors();
     TestOverlap();
+    TestEmptyText();
     TestNegativeKinds();
 #ifdef MUNI_UCD_DATA
     TestCasefoldEverywhere();
     TestCasefoldText();
     TestSimpleAgainstTheUcd();
+    TestContextPropertiesAgainstTheUcd();
     TestFullAgainstTheUcd();
     TestGreekAgainstTheUcd();
     TestCaselessAgainstFolding();

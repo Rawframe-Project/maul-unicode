@@ -91,6 +91,7 @@ static void TestIdentifiers(void)
     result = muniCheckIdentifier("a-b", 3);
     CHECK(result.status == muni_errorIdentifier && result.offset == 1, "a hyphen breaks it");
     CHECK(Check("") == muni_errorIdentifier, "empty text is not an identifier");
+    CHECK(muniCheckIdentifier(nullptr, 0).status == muni_errorIdentifier, "nor is NULL with none");
     CHECK(muniCheckIdentifier("a\xFF", 2).status == muni_errorUtf8Lead, "ill-formed input");
     CHECK(muniCheckIdentifier(nullptr, 1).status == muni_errorInvalid, "NULL text");
 }

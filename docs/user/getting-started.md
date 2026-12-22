@@ -35,8 +35,8 @@ or through pkg-config, `pkg-config --cflags --libs maul-unicode`. A project can 
 | Option | Default | Effect |
 |---|---|---|
 | `MAUL_UNICODE_BUILD_SHARED` | `OFF` | A shared library instead of a static one. |
-| `MAUL_UNICODE_NORMALIZATION` | `ON` | Normalization, with about 35 KB of tables. |
-| `MAUL_UNICODE_CASE` | `ON` | Case mapping and folding, with about 10 KB of tables. |
+| `MAUL_UNICODE_NORMALIZATION` | `ON` | Normalization, with about 44 KB of tables. |
+| `MAUL_UNICODE_CASE` | `ON` | Case mapping and folding, with about 18 KB of tables. |
 | `MAUL_UNICODE_SECURITY` | `ON` | Confusable skeletons and restriction levels, with about 36 KB of tables. Needs normalization. |
 | `MAUL_UNICODE_HARFBUZZ` | `OFF` | The separate library `maul-unicode-harfbuzz`, see [Script runs and shaping](shaping.md). |
 

@@ -460,6 +460,32 @@ static void TestErrors(void)
                   muni_errorInvalid &&
               needed == 7 && memcmp(output, "xxxx", 4) == 0,
           "no text with a length has no skeleton");
+    CHECK(muniGetSkeleton("a", 1, muni_bidiAuto, workspace, 256, nullptr, 256, &needed).status ==
+                  muni_errorInvalid &&
+              needed == 7,
+          "no output with a capacity");
+    CHECK(muniGetSkeleton("a", 1, muni_bidiAuto, workspace, 256, output, 256, nullptr).status ==
+                  muni_errorInvalid &&
+              memcmp(output, "xxxx", 4) == 0,
+          "no needed size out");
+}
+
+// An empty text may be NULL. It is ASCII, mixes no numbers, and like any
+// text of Common characters alone resolves to the one script Zyyy.
+static void TestEmptyVerdicts(void)
+{
+    muniRestrictionLevel level = muni_restrictionUnrestricted;
+    CHECK(muniGetRestrictionLevel(nullptr, 0, &level).status == muni_success &&
+              level == muni_restrictionAsciiOnly,
+          "the level of an empty text");
+    bool mixed = true;
+    CHECK(muniCheckMixedNumbers(nullptr, 0, &mixed).status == muni_success && !mixed,
+          "an empty text mixes no numbers");
+    muniScript script = MUNI_MAKE_SCRIPT('L', 'a', 't', 'n');
+    size_t count = 9;
+    CHECK(muniGetResolvedScripts(nullptr, 0, &script, 1, &count).status == muni_success &&
+              count == 1 && script == MUNI_SCRIPT_COMMON,
+          "an empty text resolves to Zyyy");
 }
 
 // A skeleton takes work in proportion to its text, bidi included: a
@@ -782,6 +808,7 @@ int main(void)
     TestLevels();
     TestNumbers();
     TestErrors();
+    TestEmptyVerdicts();
     TestOverlap();
     TestNegativeDirection();
     TestLongIsolateRun();
