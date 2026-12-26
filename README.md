@@ -21,7 +21,7 @@ Five characters, 13 code points. Each character gets one backspace, as if the ca
 
 <img src="docs/media/lines.webp" width="100%" alt="Steel blocks of type in English, Chinese, Russian and French fill a tray. A steel wall moves in and the blocks slide down to new lines, then back out again. A price keeps its currency sign, a bracket keeps its word, and no Chinese full stop starts a line.">
 
-The wall moves, and the text finds its lines again. Each block is a piece the library says must stay whole: `$3.50,` keeps its sign and its comma, `(See` its bracket, and a Chinese full stop never starts a line. A line may also break inside a word that has a hyphen, and between two Chinese characters.
+The wall moves, and the text finds its lines again. Each block is a piece the library says must stay whole: `$3.50,` keeps its sign and its comma, `(See` its bracket, and a Chinese full stop never starts a line. A line may also break inside a word that has a hyphen, and between two Chinese characters. Maul Unicode found the places to break, HarfBuzz shaped the letters, and Blender drew the steel.
 
 Thai, Lao, Khmer and Burmese put no spaces between words. For them the library asks a dictionary of your choice.
 
