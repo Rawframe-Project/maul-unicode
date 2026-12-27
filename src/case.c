@@ -1,5 +1,8 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MIT AND Unicode-3.0
 // Copyright (c) 2026 Sirac Ozmen
+// Copyright (c) 2016 and later: Unicode, Inc. and others (ICU)
+// Copyright (c) 2001-2015 International Business Machines Corporation and
+// others. All Rights Reserved. (ICU)
 //
 // Case mapping and folding (Unicode chapter 3.13). The simple mappings
 // come from each code point's record; the full ones from the special
@@ -9,6 +12,15 @@
 // dot of an i under other accents (lt), Greek uppercasing (el) and the
 // Armenian ligature (hy). Titlecasing walks the text's word boundaries
 // (UAX #29).
+//
+// Greek uppercasing follows ICU4C's GreekUpper (ustrcase.cpp and
+// ucasemap_imp.h), rewritten.
+// Theirs: the steps of GreekLetter, GreekMark, TakeGreekMarks and
+// PutGreekUpper and their order, the flags of a letter, and which marks go
+// with it.
+// Ours: UTF-8, the caller's buffer, letter data worked out from the Unicode
+// data, the final sigma's context for the eta; and the rest of the file.
+// Their license is in LICENSES/Unicode-3.0.txt.
 
 #include "maul-unicode/case.h"
 

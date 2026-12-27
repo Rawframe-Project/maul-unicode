@@ -32,6 +32,11 @@ FILE* OpenUcd(const char* name);
 // Opens a file in the output directory for writing, or fails.
 FILE* CreateOutput(const char* fileName);
 
+// Writes the lines a generated file opens with: the licenses, the
+// copyright lines, ours and Unicode's, with those in more after them (whole
+// // lines, or ""), and where the data comes from.
+void WriteHead(FILE* file, const char* more);
+
 // Writes text as // comment lines of at most 79 columns, wrapped at
 // spaces.
 void WriteComment(FILE* file, const char* text);

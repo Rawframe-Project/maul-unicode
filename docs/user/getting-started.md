@@ -28,6 +28,8 @@ target_link_libraries(app PRIVATE maul-unicode::maul-unicode)
 
 or through pkg-config, `pkg-config --cflags --libs maul-unicode`. A project can also add the source tree with `add_subdirectory`; tests, samples, benchmarks and the generator are then off by default.
 
+Every build of the library holds data made from Unicode's files. A program that ships with Maul Unicode inside owes the notice of the Unicode License v3 as well as ours, in its documentation or beside it: the package has both texts in `share/licenses/maul-unicode/`, and the repository in `LICENSE` and `LICENSES/`.
+
 [`samples/minimal/`](../../samples/minimal) is a complete project that uses only the installed package.
 
 ## Build options

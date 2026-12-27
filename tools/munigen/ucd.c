@@ -48,6 +48,18 @@ FILE* CreateOutput(const char* fileName)
     return file;
 }
 
+// The years and the name are those of LICENSES/Unicode-3.0.txt, which a
+// new Unicode version brings anew.
+void WriteHead(FILE* file, const char* more)
+{
+    fprintf(file, "// SPDX-License-Identifier: MIT AND Unicode-3.0\n"
+                  "// Copyright (c) 2026 Sirac Ozmen\n"
+                  "// Copyright (c) 1991-2026 Unicode, Inc. (the data)\n");
+    fprintf(file, "%s//\n", more);
+    fprintf(file, "// Made from the Unicode data files, version 18.0.0. Their license is in\n"
+                  "// LICENSES/Unicode-3.0.txt.\n//\n");
+}
+
 void WriteComment(FILE* file, const char* text)
 {
     const size_t width = 76;
