@@ -7,6 +7,28 @@ minor and patch only: the API only grows, and a change of results moves
 `MUNI_RESULTS_VERSION` and is named here. Before 1.0.0, any release
 could change the API, the ABI and every data format.
 
+## [1.3.9](https://github.com/Rawframe-Project/maul-unicode/compare/v1.3.8...v1.3.9) (2026-12-27)
+
+### Fixed
+
+The package now carries the license texts it owes. No function gives a
+different answer, `MUNI_RESULTS_VERSION` stays where it was, and in the
+code only comments and the version number changed since 1.3.8.
+
+- Every table is made from Unicode's data files, and Greek uppercasing
+  and the bracket stack of script runs follow code of ICU4C. That puts
+  them under the Unicode License v3, and the ICU code, part of it IBM's,
+  under the older ICU License too. Earlier releases did not include
+  either text. Both are now in `LICENSES/`, `cmake --install` puts them
+  with `LICENSE` in `share/licenses/maul-unicode/`, and each file that
+  follows their work names them
+  ([#377](https://github.com/Rawframe-Project/maul-unicode/pull/377)).
+- **If you ship a program with Maul Unicode inside, pass on the three
+  texts with it**, in its documentation or beside it: `LICENSE`,
+  `LICENSES/Unicode-3.0.txt` and `LICENSES/ICU.txt`. This holds for every
+  earlier release too, from 0.0.1 on: its archive lacks the two texts, so
+  take them from this one.
+
 ## [1.3.8](https://github.com/Rawframe-Project/maul-unicode/compare/v1.3.7...v1.3.8) (2026-12-05)
 
 ### Changed
