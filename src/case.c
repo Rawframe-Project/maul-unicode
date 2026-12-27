@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT AND Unicode-3.0
+// SPDX-License-Identifier: MIT AND Unicode-3.0 AND ICU
 // Copyright (c) 2026 Sirac Ozmen
 // Copyright (c) 2016 and later: Unicode, Inc. and others (ICU)
 // Copyright (c) 2001-2015 International Business Machines Corporation and
@@ -20,7 +20,7 @@
 // with it.
 // Ours: UTF-8, the caller's buffer, letter data worked out from the Unicode
 // data, the final sigma's context for the eta; and the rest of the file.
-// Their license is in LICENSES/Unicode-3.0.txt.
+// Their licenses are in LICENSES/Unicode-3.0.txt and LICENSES/ICU.txt.
 
 #include "maul-unicode/case.h"
 

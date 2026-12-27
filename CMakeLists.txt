@@ -310,7 +310,4 @@ endif()
 
 if(MAUL_UNICODE_INSTALL)
     include(cmake/Install.cmake)
-    # The texts whoever passes the library on passes on with it.
-    install(FILES LICENSE LICENSES/Unicode-3.0.txt
-        DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/${PROJECT_NAME})
 endif()

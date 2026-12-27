@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT AND Unicode-3.0
+// SPDX-License-Identifier: MIT AND Unicode-3.0 AND ICU
 // Copyright (c) 2026 Sirac Ozmen
 // Copyright (c) 2016 and later: Unicode, Inc. and others (ICU)
 // Copyright (c) 2001-2015 International Business Machines Corporation and
@@ -10,8 +10,8 @@
 // UCD: FNV-1a 64 over one byte per code point from U+0000 to U+10FFFF.
 //
 // Theirs (ICU4C, ucasemap_imp.h): the layout of a Greek letter's entry,
-// the muni_greek flags at the end. Ours: the rest. Their license is in
-// LICENSES/Unicode-3.0.txt.
+// the muni_greek flags at the end. Ours: the rest. Their licenses
+// are in LICENSES/Unicode-3.0.txt and LICENSES/ICU.txt.
 
 #ifndef MAUL_UNICODE_SRC_TABLES_H
 #define MAUL_UNICODE_SRC_TABLES_H
