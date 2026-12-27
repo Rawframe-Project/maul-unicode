@@ -76,7 +76,7 @@ preset() {
 # suite (shared code, the build, the tables).
 labels_for() {
     case "$1" in
-    *.md | LICENSE | .github/* | tools/check_*.py | tools/results_history/* | tools/build_docs.py | tools/gen_api.py) ;;
+    *.md | LICENSE | LICENSES/* | .github/* | tools/check_*.py | tools/results_history/* | tools/build_docs.py | tools/gen_api.py) ;;
     docs/user/*) echo guide ;;
     src/base.c | include/maul-unicode/base.h | test/test_base.c) echo "base results" ;;
     src/properties.c | include/maul-unicode/properties.h | test/test_properties.c) echo properties ;;

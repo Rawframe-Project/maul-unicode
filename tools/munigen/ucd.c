@@ -48,6 +48,29 @@ FILE* CreateOutput(const char* fileName)
     return file;
 }
 
+// The years and the name are those of LICENSES/Unicode-3.0.txt, which a
+// new Unicode version brings anew.
+void WriteHead(FILE* file, bool icuLayout)
+{
+    fprintf(file, "// SPDX-License-Identifier: MIT AND Unicode-3.0%s\n",
+            icuLayout ? " AND ICU" : "");
+    fprintf(file, "// Copyright (c) 2026 Sirac Ozmen\n"
+                  "// Copyright (c) 1991-2026 Unicode, Inc. (the data)\n");
+    if (icuLayout)
+    {
+        fprintf(file, "// Copyright (c) 2016 and later: Unicode, Inc. and others (ICU)\n"
+                      "// Copyright (c) 2001-2015 International Business Machines Corporation and\n"
+                      "// others. All Rights Reserved. (ICU)\n");
+    }
+    fprintf(file, "//\n// Made from the Unicode data files, version 18.0.0. Their license is in\n"
+                  "// LICENSES/Unicode-3.0.txt.\n//\n");
+    if (icuLayout)
+    {
+        fprintf(file, "// The layout of the entries is ICU's, whose licenses are in the same file\n"
+                      "// and in LICENSES/ICU.txt.\n//\n");
+    }
+}
+
 void WriteComment(FILE* file, const char* text)
 {
     const size_t width = 76;

@@ -1,5 +1,8 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MIT AND Unicode-3.0 AND ICU
 // Copyright (c) 2026 Sirac Ozmen
+// Copyright (c) 2016 and later: Unicode, Inc. and others (ICU)
+// Copyright (c) 1999-2016 International Business Machines Corporation and
+// others. All Rights Reserved. (ICU)
 //
 // Script runs. A run keeps the set of scripts every code point in it can
 // belong to, as a 256-bit mask over Script indexes: a code point with a
@@ -9,6 +12,11 @@
 // on a stack of 32 (the oldest entry drops when it is full, as in ICU);
 // a closing bracket that matches one counts as a code point of that
 // script, so "(" and ")" around foreign text land in the same script.
+//
+// Theirs (ICU4C, usc_impl.cpp): the bracket stack's depth of 32, dropping
+// its oldest entry, and giving the brackets opened before a run has a
+// script the run's script. Ours: the code, and the sets of scripts. Their
+// licenses are in LICENSES/Unicode-3.0.txt and LICENSES/ICU.txt.
 
 #include "invariant.h"
 #include "script_state.h"

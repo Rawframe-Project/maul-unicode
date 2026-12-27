@@ -126,4 +126,9 @@ Issues are welcome. Pull requests are accepted for issues a maintainer has appro
 
 ## License
 
-MIT; see [LICENSE](LICENSE). The Unicode data files in `tools/ucd/` are covered by the Unicode License v3.
+Maul Unicode is under the [MIT license](LICENSE). Two parts of it come from Unicode, Inc., copyright 1991-2026, and stay under the [Unicode License v3](LICENSES/Unicode-3.0.txt) too:
+
+- The data: the files in `tools/ucd/` are Unicode's, and every table in `src/generated/`, so every built library, is made from them.
+- Greek uppercasing in `src/case.c` and the bracket stack of script runs in `src/script_runs.c` follow [ICU](https://github.com/unicode-org/icu)'s code, whose files also hold work of IBM, copyright 1995-2016, under the older [ICU License](LICENSES/ICU.txt). Each file says at its top what is theirs and what is ours.
+
+If you pass the library on, as source or inside a program, pass on `LICENSE` and the two texts in [LICENSES/](LICENSES) with it. An installed package has all three in `share/licenses/maul-unicode/`.

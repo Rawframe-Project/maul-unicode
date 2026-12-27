@@ -7,7 +7,8 @@ published at `https://www.unicode.org/Public/18.0.0/ucd/` (with its
 `https://www.unicode.org/Public/18.0.0/emoji/`, and `confusables.txt`
 and `IdentifierStatus.txt` from
 `https://www.unicode.org/Public/18.0.0/security/`. They are
-covered by the Unicode License v3,
+covered by the Unicode License v3, whose text is in
+`LICENSES/Unicode-3.0.txt`, as published at
 `https://www.unicode.org/license.txt`.
 
 SHA-256 of each file:

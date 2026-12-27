@@ -84,3 +84,17 @@ The library reads and writes no asset or state format, so it promises none, and 
 ## Testing
 
 The conformance files of every algorithm that has one (grapheme, word, sentence and line break tests, both bidi tests, the normalization test) pass completely, and the segmentation files run three ways: whole, as an array, and fed one byte at a time. What the public API gives for every code point is compared with the UCD files, which the tests read themselves (`test/ucd.h`): the properties, the simple and full case mappings, the identifier properties and Identifier_Status, the decomposition and composition pairs, the quick checks, NFKC_Casefold and the skeleton of each code point alone. The tables are also compared with the generator's hash, and every confusables mapping with its skeleton. Fuzz targets check that the parts agree with each other and, where the Unicode versions agree, with ICU. See [checks.md](../operations/checks.md).
+
+## Where the code and data come from
+
+These parts come from Unicode, Inc., under the Unicode License v3 (`LICENSES/Unicode-3.0.txt`). The ICU files they follow also carry IBM's copyright line from before ICU 58, so the older ICU License (`LICENSES/ICU.txt`) goes with them. Each file opens with every copyright line, every license identifier, and what is theirs and what is ours.
+
+| Source | Files |
+|---|---|
+| The Unicode data files | `tools/ucd/`, exactly as published, and `src/generated/`, which `tools/munigen` makes from them and whose heads it writes |
+| ICU4C, `ustrcase.cpp` and `ucasemap_imp.h` | Greek uppercasing in `src/case.c`; the layout of a Greek letter's entry in `src/tables.h`, `src/generated/greek_letters.c` and `tools/munigen/case.c` |
+| ICU4C, `usc_impl.cpp` | The depth and the handling of the bracket stack in `src/script_runs.c` and `src/script_state.h` |
+
+The rest is this library's own code, written from the Unicode Standard, its annexes and CSS Text 3, and from one published method that [encoding.md](encoding.md) names. ICU and ICU4X are also what the fuzz target and the benchmarks compare with; neither is linked into the library.
+
+Whoever passes the library on, as source or inside a program, passes on `LICENSE` and both texts in `LICENSES/` with it. `cmake --install` puts all three in `share/licenses/maul-unicode/`, and the package test checks that they are there.

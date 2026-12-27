@@ -1,10 +1,17 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MIT AND Unicode-3.0 AND ICU
 // Copyright (c) 2026 Sirac Ozmen
+// Copyright (c) 2016 and later: Unicode, Inc. and others (ICU)
+// Copyright (c) 2001-2015 International Business Machines Corporation and
+// others. All Rights Reserved. (ICU)
 //
 // The property tables tools/munigen writes into src/generated/. Each
 // property has a lookup with its layout compiled in, and the hash of
 // its value for every code point as the generator computed it from the
 // UCD: FNV-1a 64 over one byte per code point from U+0000 to U+10FFFF.
+//
+// Theirs (ICU4C, ucasemap_imp.h): the layout of a Greek letter's entry,
+// the muni_greek flags at the end. Ours: the rest. Their licenses
+// are in LICENSES/Unicode-3.0.txt and LICENSES/ICU.txt.
 
 #ifndef MAUL_UNICODE_SRC_TABLES_H
 #define MAUL_UNICODE_SRC_TABLES_H
@@ -250,6 +257,7 @@ enum
     muni_caseFlagChanges = 8,
 };
 
+// The layout of a Greek letter's entry, which is ICU's.
 enum
 {
     muni_greekUpper = 0x03FF,
