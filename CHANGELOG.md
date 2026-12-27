@@ -7,6 +7,13 @@ minor and patch only: the API only grows, and a change of results moves
 `MUNI_RESULTS_VERSION` and is named here. Before 1.0.0, any release
 could change the API, the ABI and every data format.
 
+## [1.3.9](https://github.com/Rawframe-Project/maul-unicode/compare/v1.3.8...v1.3.9) (2026-12-27)
+
+
+### Fixed
+
+* ship the Unicode License text and credit ICU ([#377](https://github.com/Rawframe-Project/maul-unicode/issues/377)) ([ea5c10c](https://github.com/Rawframe-Project/maul-unicode/commit/ea5c10c14aad9a997ca8265c4a046308d7ce631f))
+
 ## [1.3.8](https://github.com/Rawframe-Project/maul-unicode/compare/v1.3.7...v1.3.8) (2026-12-05)
 
 ### Changed
